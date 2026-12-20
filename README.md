@@ -1,5 +1,9 @@
 # Tools
 Something about scripts
+
+> **离线版说明 / Offline Edition**: 本仓库为 `leitbogioro/Tools` 的完全离线改造版，支持 **100% 断网重装 Alpine Linux** 及 **完全离线本地镜像 DD（任意 OS 镜像）**，无需下载任何外部文件。
+> 请查看完整离线版使用文档：[README_OFFLINE.md](./README_OFFLINE.md)，并前往 [Releases](../../releases) 下载开箱即用的完整离线包。
+
 # Linux reinstall usage
 
 ![](https://raw.githubusercontent.com/leitbogioro/Tools/master/imgs/1.png)

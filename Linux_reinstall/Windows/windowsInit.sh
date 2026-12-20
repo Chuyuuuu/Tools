@@ -8,12 +8,27 @@ exec >/dev/tty0 2>&1
 rm -f /etc/local.d/windowsConf.start
 rm -f /etc/runlevels/default/local
 
-# Install necessary components.
-apk update
-apk add coreutils grep sed
-
-# Get Windows static networking configurations.
+# Get Windows static networking configurations first (supports 100% offline mode).
 confFile="/root/alpine.config"
+offlineMode=$(grep -E "^offlineMode[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+DD_SOURCE_MODE=$(grep -E "^DD_SOURCE_MODE[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+DD_LOCAL_PATH=$(grep -E "^DD_LOCAL_PATH[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | sed -E 's/^DD_LOCAL_PATH[[:space:]]+//')
+DD_SOURCE_UUID=$(grep -E "^DD_SOURCE_UUID[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+DD_SOURCE_DEV=$(grep -E "^DD_SOURCE_DEV[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+
+if [ "$offlineMode" = "1" ]; then
+	cat >/etc/apk/repositories <<'REPOEOF'
+/offline/repo/main
+/offline/repo/community
+REPOEOF
+	APK_NET_FLAG="--no-network"
+	apk add $APK_NET_FLAG coreutils grep sed
+else
+	APK_NET_FLAG=""
+	# Install necessary components.
+	apk update
+	apk add coreutils grep sed
+fi
 
 # Read configs from initial file.
 IncDisk=$(grep "IncDisk" $confFile | awk '{print $2}')
@@ -38,24 +53,45 @@ Network6Config=$(grep "Network6Config" $confFile | awk '{print $2}')
 DEC_CMD=$(grep "DEC_CMD" $confFile | awk '{print $2}')
 
 # Reset configurations of repositories.
-true >/etc/apk/repositories
-setup-apkrepos $LinuxMirror/$alpineVer/main
-setup-apkcache /var/cache/apk
+if [ "$offlineMode" = "1" ]; then
+	cat >/etc/apk/repositories <<'REPOEOF'
+/offline/repo/main
+/offline/repo/community
+REPOEOF
+	mkdir -p /var/cache/apk
+else
+	true >/etc/apk/repositories
+	setup-apkrepos $LinuxMirror/$alpineVer/main
+	setup-apkcache /var/cache/apk
 
-# Add community mirror.
-sed -i '$a\'$LinuxMirror'/'$alpineVer'/community' /etc/apk/repositories
-# Add edge testing to the repositories
-# sed -i '$a\'$LinuxMirror'/edge/testing' /etc/apk/repositories
+	# Add community mirror.
+	sed -i '$a\'$LinuxMirror'/'$alpineVer'/community' /etc/apk/repositories
+	# Add edge testing to the repositories
+	# sed -i '$a\'$LinuxMirror'/edge/testing' /etc/apk/repositories
+fi
 
 # Synchronize time from hardware.
 hwclock -s || true
 
 # Install necessary components.
-apk update
-apk add fuse gzip hdparm multipath-tools musl ntfs-3g util-linux wget xz
+[ "$offlineMode" != "1" ] && apk update
+apk add $APK_NET_FLAG fuse gzip hdparm multipath-tools kpartx musl ntfs-3g util-linux xz zstd || \
+	apk add $APK_NET_FLAG fuse gzip hdparm multipath-tools musl ntfs-3g util-linux wget xz
 
 # Start dd.
-wget --no-check-certificate --report-speed=bits --tries=0 --timeout=10 --wait=5 -O- "$DDURL" | $DEC_CMD | dd of="$IncDisk" status=progress
+[ -z "$DEC_CMD" ] && DEC_CMD="cat"
+if [ "$DD_SOURCE_MODE" = "ram" ]; then
+	SRC_FILE="${DD_LOCAL_PATH:-/offline/dd-image}"
+	$DEC_CMD "$SRC_FILE" | dd of="$IncDisk" bs=4M status=progress conv=fsync
+elif [ "$DD_SOURCE_MODE" = "device" ]; then
+	mkdir -p /mnt-dd-src
+	RESOLVED_DEV=$(blkid -U "$DD_SOURCE_UUID" 2>/dev/null || findfs "UUID=$DD_SOURCE_UUID" 2>/dev/null || findfs "PARTUUID=$DD_SOURCE_UUID" 2>/dev/null || echo "$DD_SOURCE_DEV")
+	mount -o ro "$RESOLVED_DEV" /mnt-dd-src
+	$DEC_CMD "/mnt-dd-src/${DD_LOCAL_PATH#/}" | dd of="$IncDisk" bs=4M status=progress conv=fsync
+	umount /mnt-dd-src 2>/dev/null || true
+else
+	wget --no-check-certificate --report-speed=bits --tries=0 --timeout=10 --wait=5 -O- "$DDURL" | $DEC_CMD | dd of="$IncDisk" status=progress
+fi
 
 # Get valid loop device.
 loopDevice=$(echo $(losetup -f))
@@ -70,9 +106,13 @@ mapperDevice=$(kpartx -av $loopDevice | grep "$loopDeviceNum" | sort -rn | sed -
 # Mount Windows dd partition to /mnt .
 ntfs-3g /dev/mapper/$mapperDevice /mnt
 
-# Download initiate file.
+# Copy or download initiate file.
 setupCompleteFile='/mnt/Users/Administrator/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/SetupComplete.bat'
-wget --no-check-certificate -qO "$setupCompleteFile" ''$windowsStaticConfigCmd''
+if [ "$offlineMode" = "1" ] && [ -f "$windowsStaticConfigCmd" ]; then
+	cp -f "$windowsStaticConfigCmd" "$setupCompleteFile"
+else
+	wget --no-check-certificate -qO "$setupCompleteFile" ''$windowsStaticConfigCmd''
+fi
 
 # Write IPv4 static config script to setup step.
 if [[ "$Network4Config" == "isStatic" && -n "$IPv4" && -n "$actualIp4Subnet" && -n "$GATE" ]]; then

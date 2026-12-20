@@ -8,13 +8,28 @@ exec >/dev/tty0 2>&1
 rm -f /etc/local.d/ubuntuConf.start
 rm -f /etc/runlevels/default/local
 
-# Install necessary components.
-apk update
-apk add coreutils grep sed
-
-# Get Ubuntu Linux configurations.
+# Get Ubuntu Linux configurations first (supports 100% offline mode).
 confFile='/root/alpine.config'
 cloudInitFile='/mnt/etc/cloud/cloud.cfg.d/99-fake_cloud.cfg'
+offlineMode=$(grep -E "^offlineMode[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+DD_SOURCE_MODE=$(grep -E "^DD_SOURCE_MODE[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+DD_LOCAL_PATH=$(grep -E "^DD_LOCAL_PATH[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | sed -E 's/^DD_LOCAL_PATH[[:space:]]+//')
+DD_SOURCE_UUID=$(grep -E "^DD_SOURCE_UUID[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+DD_SOURCE_DEV=$(grep -E "^DD_SOURCE_DEV[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+
+if [ "$offlineMode" = "1" ]; then
+	cat >/etc/apk/repositories <<'REPOEOF'
+/offline/repo/main
+/offline/repo/community
+REPOEOF
+	APK_NET_FLAG="--no-network"
+	apk add $APK_NET_FLAG coreutils grep sed
+else
+	APK_NET_FLAG=""
+	# Install necessary components.
+	apk update
+	apk add coreutils grep sed
+fi
 
 # Read configs from initial file.
 IncDisk=$(grep "IncDisk" $confFile | awk '{print $2}')
@@ -54,24 +69,45 @@ setFail2banStatus=$(grep "setFail2banStatus" $confFile | awk '{print $2}')
 serialConsolePropertiesForGrub=$(grep "serialConsolePropertiesForGrub" $confFile | sed -e 's/serialConsolePropertiesForGrub  //g')
 
 # Reset configurations of repositories.
-true >/etc/apk/repositories
-setup-apkrepos $LinuxMirror/$alpineVer/main
-setup-apkcache /var/cache/apk
+if [ "$offlineMode" = "1" ]; then
+	cat >/etc/apk/repositories <<'REPOEOF'
+/offline/repo/main
+/offline/repo/community
+REPOEOF
+	mkdir -p /var/cache/apk
+else
+	true >/etc/apk/repositories
+	setup-apkrepos $LinuxMirror/$alpineVer/main
+	setup-apkcache /var/cache/apk
 
-# Add community mirror.
-sed -i '$a\'$LinuxMirror'/'$alpineVer'/community' /etc/apk/repositories
-# Add edge testing to the repositories
-# sed -i '$a\'$LinuxMirror'/edge/testing' /etc/apk/repositories
+	# Add community mirror.
+	sed -i '$a\'$LinuxMirror'/'$alpineVer'/community' /etc/apk/repositories
+	# Add edge testing to the repositories
+	# sed -i '$a\'$LinuxMirror'/edge/testing' /etc/apk/repositories
+fi
 
 # Synchronize time from hardware.
 hwclock -s || true
 
 # Install necessary components.
-apk update
-apk add hdparm multipath-tools util-linux wget xz
+[ "$offlineMode" != "1" ] && apk update
+apk add $APK_NET_FLAG hdparm multipath-tools kpartx util-linux xz gzip zstd || \
+	apk add $APK_NET_FLAG hdparm multipath-tools util-linux wget xz
 
 # Start dd.
-wget --no-check-certificate --report-speed=bits --tries=0 --timeout=10 --wait=5 -O- "$DDURL" | $DEC_CMD | dd of="$IncDisk" status=progress
+[ -z "$DEC_CMD" ] && DEC_CMD="cat"
+if [ "$DD_SOURCE_MODE" = "ram" ]; then
+	SRC_FILE="${DD_LOCAL_PATH:-/offline/dd-image}"
+	$DEC_CMD "$SRC_FILE" | dd of="$IncDisk" bs=4M status=progress conv=fsync
+elif [ "$DD_SOURCE_MODE" = "device" ]; then
+	mkdir -p /mnt-dd-src
+	RESOLVED_DEV=$(blkid -U "$DD_SOURCE_UUID" 2>/dev/null || findfs "UUID=$DD_SOURCE_UUID" 2>/dev/null || findfs "PARTUUID=$DD_SOURCE_UUID" 2>/dev/null || echo "$DD_SOURCE_DEV")
+	mount -o ro "$RESOLVED_DEV" /mnt-dd-src
+	$DEC_CMD "/mnt-dd-src/${DD_LOCAL_PATH#/}" | dd of="$IncDisk" bs=4M status=progress conv=fsync
+	umount /mnt-dd-src 2>/dev/null || true
+else
+	wget --no-check-certificate --report-speed=bits --tries=0 --timeout=10 --wait=5 -O- "$DDURL" | $DEC_CMD | dd of="$IncDisk" status=progress
+fi
 
 # Get a valid loop device.
 loopDevice=$(echo $(losetup -f))
@@ -124,8 +160,17 @@ else
 	}
 fi
 
-# Download cloud init file.
-wget --no-check-certificate -qO $cloudInitFile ''$cloudInitUrl''
+# Copy or download cloud init file.
+if [ "$offlineMode" = "1" ] && [ -f "$cloudInitUrl" ]; then
+	cp -f "$cloudInitUrl" "$cloudInitFile"
+else
+	wget --no-check-certificate -qO $cloudInitFile ''$cloudInitUrl''
+fi
+
+# In offline mode, skip first-boot online apt package installs in cloud-init.
+if [ "$offlineMode" = "1" ]; then
+	sed -i '/apt update/d; /apt install/d' "$cloudInitFile"
+fi
 
 # User config.
 sed -ri 's/sshPORT/'${sshPORT}'/g' $cloudInitFile

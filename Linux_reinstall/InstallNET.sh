@@ -92,6 +92,22 @@ export setAutoConfig='1'
 export FirmwareImage=''
 export AddNum='1'
 export DebianModifiedProcession=''
+export offlineMode='auto'
+export offlineDir=''
+export offlineAssetsRoot=''
+export offlineAlpineBranch='v3.25'
+export offlineKernelFlavor='virt'
+export offlineVmlinuz=''
+export offlineInitramfs=''
+export offlineModloop=''
+export offlineApkRepo=''
+export ddSourceMode=''
+export ddSourceDevice=''
+export ddSourceUuid=''
+export ddSourceDev=''
+export ddLocalPath=''
+export ddHostImagePath=''
+export SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 while [[ $# -ge 1 ]]; do
 	case $1 in
@@ -103,58 +119,76 @@ while [[ $# -ge 1 ]]; do
 	-debian | -Debian)
 		shift
 		Relese='Debian'
-		tmpDIST="$1"
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			tmpDIST="$1"
+			shift
+		fi
 		;;
 	-ubuntu | -Ubuntu)
 		shift
 		ddMode='1'
-		finalDIST="$1"
 		targetRelese='Ubuntu'
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			finalDIST="$1"
+			shift
+		fi
 		;;
 	-kali | -Kali)
 		shift
 		Relese='Kali'
-		tmpDIST="$1"
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			tmpDIST="$1"
+			shift
+		fi
 		;;
 	-centos | -CentOS | -cent | -Cent)
 		shift
 		Relese='CentOS'
-		tmpDIST="$1"
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			tmpDIST="$1"
+			shift
+		fi
 		;;
 	-rocky | -rockylinux | -RockyLinux)
 		shift
 		Relese='RockyLinux'
-		tmpDIST="$1"
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			tmpDIST="$1"
+			shift
+		fi
 		;;
 	-alma | -almalinux | -AlmaLinux)
 		shift
 		Relese='AlmaLinux'
-		tmpDIST="$1"
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			tmpDIST="$1"
+			shift
+		fi
 		;;
 	-fedora | -Fedora)
 		shift
 		Relese='Fedora'
-		tmpDIST="$1"
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			tmpDIST="$1"
+			shift
+		fi
 		;;
 	-alpine | -alpinelinux | -AlpineLinux | -alpineLinux)
 		shift
 		Relese='AlpineLinux'
-		tmpDIST="$1"
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			tmpDIST="$1"
+			shift
+		fi
 		;;
 	-win | -windows)
 		shift
 		ddMode='1'
-		finalDIST="$1"
 		targetRelese='Windows'
-		shift
+		if [[ -n "$1" && "$1" != -* ]]; then
+			finalDIST="$1"
+			shift
+		fi
 		;;
 	-lang | -language)
 		shift
@@ -353,6 +387,31 @@ while [[ $# -ge 1 ]]; do
 		shift
 		setMemCheck='0'
 		;;
+	--offline)
+		shift
+		offlineMode='1'
+		;;
+	--online)
+		shift
+		offlineMode='0'
+		;;
+	--offline-dir)
+		shift
+		offlineDir="$1"
+		offlineMode='1'
+		shift
+		;;
+	--dd-ram)
+		shift
+		ddSourceMode='ram'
+		;;
+	--dd-device)
+		shift
+		ddSourceMode='device'
+		ddSourceDevice="$1"
+		ddMode='1'
+		shift
+		;;
 	-netbootxyz)
 		shift
 		setNetbootXyz='1'
@@ -360,17 +419,93 @@ while [[ $# -ge 1 ]]; do
 		;;
 	*)
 		if [[ "$1" != 'error' ]]; then echo -ne "\nInvaild option: '$1'\n\n"; fi
-		echo -ne " Usage:\n\tbash $(basename $0)\t-debian          [${underLine}${yellow}dists-name${plain}]\n\t\t\t\t-ubuntu          [${underLine}dists-name${plain}]\n\t\t\t\t-kali            [${underLine}dists-name${plain}]\n\t\t\t\t-alpine          [${underLine}dists-name${plain}]\n\t\t\t\t-centos          [${underLine}dists-name${plain}]\n\t\t\t\t-rockylinux      [${underLine}dists-name${plain}]\n\t\t\t\t-almalinux       [${underLine}dists-name${plain}]\n\t\t\t\t-fedora          [${underLine}dists-name${plain}]\n\t\t\t\t-windows         [${underLine}dists-name${plain}]\n\t\t\t\t-architecture    [32/i386|64/${underLine}${yellow}amd64${plain}|arm/${underLine}${yellow}arm64${plain}]\n\t\t\t\t--ip-addr/--ip-gate/--ip-mask\n\t\t\t\t-apt/-yum/-mirror\n\t\t\t\t-dd/--image      [image-url]\n\t\t\t\t-pwd             [linux-password]\n\t\t\t\t-port            [linux-ssh-port]\n"
+		echo -ne " Usage:\n\tbash $(basename $0)\t-alpine          [${underLine}${yellow}dists-name${plain}]\n\t\t\t\t-debian          [${underLine}dists-name${plain}]\n\t\t\t\t-ubuntu          [${underLine}dists-name${plain}]\n\t\t\t\t-kali            [${underLine}dists-name${plain}]\n\t\t\t\t-centos          [${underLine}dists-name${plain}]\n\t\t\t\t-rockylinux      [${underLine}dists-name${plain}]\n\t\t\t\t-almalinux       [${underLine}dists-name${plain}]\n\t\t\t\t-fedora          [${underLine}dists-name${plain}]\n\t\t\t\t-windows         [${underLine}dists-name${plain}]\n\t\t\t\t-architecture    [32/i386|64/${underLine}${yellow}amd64${plain}|arm/${underLine}${yellow}arm64${plain}]\n\t\t\t\t--offline        [force 100% air-gapped offline mode]\n\t\t\t\t--offline-dir    [path to offline bundle directory]\n\t\t\t\t--online         [force legacy online mode]\n\t\t\t\t--ip-addr/--ip-gate/--ip-mask\n\t\t\t\t-apt/-yum/-mirror\n\t\t\t\t-dd/--image      [local-image-path | image-url]\n\t\t\t\t--dd-ram         [pack local DD image into initramfs RAM]\n\t\t\t\t--dd-device      [/dev/sdX1:/path/to/image.xz]\n\t\t\t\t-pwd             [linux-password]\n\t\t\t\t-port            [linux-ssh-port]\n"
 		exit 1
 		;;
 	esac
 done
 
+# Auto-detect or initialize 100% offline bundle directory.
+function initOfflineBundle() {
+	if [[ -z "$offlineDir" ]]; then
+		for cand in "$SCRIPT_DIR/offline" "$SCRIPT_DIR/../offline" "$(pwd)/offline"; do
+			if [[ -f "$cand/meta.env" ]]; then
+				offlineDir="$(cd "$cand" && pwd)"
+				break
+			fi
+		done
+	fi
+	if [[ -z "$offlineAssetsRoot" ]]; then
+		for cand in "$SCRIPT_DIR/Linux_reinstall" "$SCRIPT_DIR" "${offlineDir:+$offlineDir/../Linux_reinstall}"; do
+			if [[ -n "$cand" && -f "$cand/Alpine/alpineInit.sh" ]]; then
+				offlineAssetsRoot="$(cd "$cand" && pwd)"
+				break
+			fi
+		done
+	fi
+	if [[ "$offlineMode" == "auto" ]]; then
+		if [[ -n "$offlineDir" && -f "$offlineDir/meta.env" ]]; then
+			offlineMode='1'
+		else
+			offlineMode='0'
+		fi
+	fi
+	if [[ "$offlineMode" == "1" ]]; then
+		if [[ -z "$offlineDir" || ! -f "$offlineDir/meta.env" ]]; then
+			echo -ne "\n[${red}Error${plain}] Offline mode enabled, but offline bundle (offline/meta.env) was not found!\n"
+			echo -ne "Please extract the offline release package or pass --offline-dir <path>.\n\n"
+			exit 1
+		fi
+		# shellcheck disable=SC1090
+		source "$offlineDir/meta.env"
+		offlineAlpineBranch="${OFFLINE_ALPINE_BRANCH:-v3.25}"
+		offlineKernelFlavor="${OFFLINE_KERNEL_FLAVOR:-virt}"
+		offlineVmlinuz="$offlineDir/${OFFLINE_VMLINUZ}"
+		offlineInitramfs="$offlineDir/${OFFLINE_INITRAMFS}"
+		offlineModloop="$offlineDir/${OFFLINE_MODLOOP}"
+		offlineApkRepo="$offlineDir/${OFFLINE_APK_REPO}"
+		for reqFile in "$offlineVmlinuz" "$offlineInitramfs" "$offlineModloop"; do
+			if [[ ! -f "$reqFile" ]]; then
+				echo -ne "\n[${red}Error${plain}] Missing offline boot asset: $reqFile\n\n"
+				exit 1
+			fi
+		done
+		if [[ ! -d "$offlineApkRepo/main" ]]; then
+			echo -ne "\n[${red}Error${plain}] Missing offline APK repository: $offlineApkRepo/main\n\n"
+			exit 1
+		fi
+		if [[ -z "$offlineAssetsRoot" || ! -f "$offlineAssetsRoot/Alpine/alpineInit.sh" ]]; then
+			echo -ne "\n[${red}Error${plain}] Missing local Linux_reinstall scripts directory!\n\n"
+			exit 1
+		fi
+		# Optional static busybox fallback for minimal air-gapped hosts
+		local hostArch
+		hostArch="$(uname -m 2>/dev/null || true)"
+		if [[ -n "$OFFLINE_STATIC_BUSYBOX" && -x "$offlineDir/$OFFLINE_STATIC_BUSYBOX" && "$hostArch" == "${OFFLINE_ARCH:-x86_64}" ]]; then
+			local shimDir="/tmp/offline-fallback-bin"
+			mkdir -p "$shimDir"
+			for cmd in awk basename cat cpio cut dirname find grep gzip ip sed tar xz xzcat gunzip; do
+				if ! command -v "$cmd" >/dev/null 2>&1; then
+					ln -sf "$offlineDir/$OFFLINE_STATIC_BUSYBOX" "$shimDir/$cmd"
+				fi
+			done
+			export PATH="$PATH:$shimDir"
+		fi
+		echo -ne "\n[${green}Offline Mode${plain}] Using local bundle: ${yellow}$offlineDir${plain} (Alpine $offlineAlpineBranch / ${OFFLINE_ARCH:-x86_64} / $offlineKernelFlavor)\n"
+	fi
+}
+
 # Check Root
 [[ "$EUID" -ne '0' || $(id -u) != '0' ]] && echo -ne "\n[${red}Error${plain}] This script must be executed as root!\n\nTry to type:\n${yellow}sudo -s\n${plain}\nAfter entering the password, switch to root dir to execute this script:\n${yellow}cd ~${plain}\n\n" && exit 1
 
+initOfflineBundle
+
 # Ping delay to YouTube($2), Instagram($3), Wikipedia($4) and BBC($5), support both IPv4 and IPv6 access, $1 is $IPStackType
 function checkCN() {
+	if [[ "$offlineMode" == "1" ]]; then
+		IsCN=""
+		return 0
+	fi
 	for TestUrl in "$2" "$3" "$4" "$5"; do
 		# "rtt" result of ping command of Alpine Linux is "round-trip" and it can't handle "sed -n" well.
 		IPv4PingDelay=$(ping -4 -c 2 -w 2 "$TestUrl" | grep "rtt\|round-trip" | cut -d'/' -f5 | awk -F'.' '{print $NF}' | sed -E '/^[0-9]\+\(\.[0-9]\+\)\?$/p')
@@ -1012,6 +1147,21 @@ ${ksRaidRecipes}"
 
 # $1 is timezone checkfile direction, $2 $3 $4 $5 and $6/$7/$8 are different IP geography location data providers to avoid if any of them has a downtime.
 function getUserTimeZone() {
+	if [[ "$offlineMode" == "1" ]]; then
+		if [[ ! "$TimeZone" =~ ^[a-zA-Z] ]]; then
+			if [[ -f /etc/timezone ]]; then
+				TimeZone="$(tr -d '[:space:]' </etc/timezone)"
+			elif [[ -L /etc/localtime ]]; then
+				TimeZone="$(readlink -f /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p')"
+			fi
+			[[ -z "$TimeZone" ]] && TimeZone="UTC"
+		else
+			if [[ -d /usr/share/zoneinfo && ! -e "/usr/share/zoneinfo/$TimeZone" ]]; then
+				TimeZone="UTC"
+			fi
+		fi
+		return 0
+	fi
 	if [[ ! "$TimeZone" =~ ^[a-zA-Z] ]]; then
 		loginUser=$(who am i | awk '{print $1}' | sed 's/(//g' | sed 's/)//g')
 		[[ -z "$loginUser" ]] && loginUser="root"
@@ -1060,12 +1210,22 @@ function getUserTimeZone() {
 }
 
 function checkEfi() {
-	EfiStatus=$(efibootmgr l)
-	EfiVars=""
+	EfiStatus=$(efibootmgr l 2>/dev/null || true)
+	EfiVars="0"
 	for Count in "$1" "$2" "$3" "$4"; do
-		EfiVars=$(ls -Sa $Count | wc -l)
-		[[ "$EfiVars" -ge "1" ]] && break
+		if [[ -d "$Count" ]]; then
+			EfiVars=$(ls -Sa "$Count" 2>/dev/null | wc -l)
+			[[ "$EfiVars" -ge "1" ]] && break
+		fi
 	done
+	if [[ "$offlineMode" == "1" && -z "$EfiStatus" ]]; then
+		if [[ -d /sys/firmware/efi && "$EfiVars" -ge "1" ]]; then
+			EfiSupport="enabled"
+		else
+			EfiSupport="disabled"
+		fi
+		return 0
+	fi
 	if [[ "$EfiStatus" == "" ]] || [[ "$EfiVars" == "0" ]]; then
 		EfiSupport="disabled"
 	elif [[ -n $(echo "$EfiStatus" | grep -i "bootcurrent" | awk '{print $2}' | sed -n '/^[[:xdigit:]]*$/p' | head -n 1) || -n $(echo "$EfiStatus" | grep -i "bootorder" | awk '{print $2}' | awk -F ',' '{print $NF}' | sed -n '/^[[:xdigit:]]*$/p' | head -n 1) ]] && [[ "$EfiVars" != "0" ]]; then
@@ -1139,6 +1299,7 @@ function checkGrub() {
 #            https://gitlab.alpinelinux.org/alpine/aports/-/issues/15263
 #            https://fosstodon.org/@alpinelinux/111703786706332100
 function checkAndReplaceEfiGrub() {
+	[[ "$offlineMode" == "1" ]] && return 0
 	if [[ "$VER" == "aarch64" || "$VER" == "arm64" ]] && [[ "$EfiSupport" == "enabled" ]] && [[ "$linux_relese" == 'alpinelinux' ]]; then
 		[[ "$AlpineVer1" == "3" && "$AlpineVer2" -ge "19" ]] || [[ "$DIST" == "edge" ]] && {
 			efiGrubFull=$(find "/boot/efi/EFI/" -name "*.efi" | grep -i "grub" | head -n 1)
@@ -1202,11 +1363,13 @@ function checkMem() {
 	# Reference: https://blog.csdn.net/imliuqun123/article/details/126120360
 	# The constant ratio of threshold value(triggering the following conditions) and nominal value(the space of the memory which announced by cloud provider) is coefficient of "0.99".
 	# If it can't be divisible by number "4", we'll take a value that is the multiple of 4 and litter less than the former one.
-	TotalMem=$(($(dmesg | grep -i 'memory' | grep -i 'available' | awk -F ':' '{print $2}' | awk '{print $1}' | cut -d '/' -f 2 | tr -d "a-zA-Z") / 1024))
+	local dmesgMem
+	dmesgMem=$(dmesg 2>/dev/null | grep -i 'memory' | grep -i 'available' | awk -F ':' '{print $2}' | awk '{print $1}' | cut -d '/' -f 2 | tr -cd "0-9" || true)
+	[[ -n "$dmesgMem" ]] && TotalMem=$((dmesgMem / 1024)) || TotalMem=""
 	# Alternate methods but not clearly accurate for example "kdump" service occupied a part of memory.
-	[[ -z "$TotalMem" ]] && TotalMem=$(lsmem -b | grep -i "online memory" | awk '{print $NF/1024/1024}')
-	[[ -z "$TotalMem" ]] && TotalMem=$(($(cat /proc/meminfo | grep "^MemTotal:" | sed 's/kb//i' | grep -o "[0-9]*" | awk -F' ' '{print $NF}') / 1024))
-	[[ -z "$TotalMem" ]] && TotalMem=$(free -m | grep -wi "mem*" | awk '{printf $2}')
+	[[ -z "$TotalMem" ]] && TotalMem=$(lsmem -b 2>/dev/null | grep -i "online memory" | awk '{print int($NF/1024/1024)}' || true)
+	[[ -z "$TotalMem" ]] && TotalMem=$(($(cat /proc/meminfo 2>/dev/null | grep "^MemTotal:" | sed 's/kb//i' | grep -o "[0-9]*" | awk -F' ' '{print $NF}') / 1024))
+	[[ -z "$TotalMem" ]] && TotalMem=$(free -m 2>/dev/null | grep -wi "mem*" | awk '{printf $2}')
 
 	# "lowmem=+0, 1 or 2" is only for Debian/Kali.
 	# "lowmem=+2" is dangerous because it will cause net-installer-kernel booting failed in any memory capacity.
@@ -1303,8 +1466,8 @@ function checkMem() {
 function checkVirt() {
 	virtWhat=""
 	virtType=""
-	[[ -n $(virt-what) ]] && {
-		for virtItem in $(virt-what); do
+	if command -v virt-what >/dev/null 2>&1 && [[ -n $(virt-what 2>/dev/null) ]]; then
+		for virtItem in $(virt-what 2>/dev/null); do
 			virtWhat+="$virtItem "
 		done
 		# Does not support OpenVZ or LXC.
@@ -1313,14 +1476,49 @@ function checkVirt() {
 			echo -ne "\nTry to refer to the ${blue}following project${plain}: \n\n${underLine}https://github.com/LloydAsp/OsMutation${plain} \n\nfor learning more and then execute it as the re-installation.\n"
 			exit 1
 		}
-	}
-	for virtItem in $(dmidecode -s system-manufacturer | sed 's/[[:space:]]//g' | sed 's/[A-Z]/\l&/g') $(systemd-detect-virt | sed 's/[A-Z]/\l&/g') $(lscpu | grep -i "hypervisor vendor" | cut -d ':' -f 2 | sed 's/^[ \t]*//g' | sed 's/[A-Z]/\l&/g'); do
+	fi
+	for virtItem in $(dmidecode -s system-manufacturer 2>/dev/null | sed 's/[[:space:]]//g' | sed 's/[A-Z]/\l&/g') $(systemd-detect-virt 2>/dev/null | sed 's/[A-Z]/\l&/g') $(lscpu 2>/dev/null | grep -i "hypervisor vendor" | cut -d ':' -f 2 | sed 's/^[ \t]*//g' | sed 's/[A-Z]/\l&/g'); do
 		virtType+="$virtItem "
 	done
 	showAllVirts=$(echo "$virtType$virtWhat" | sed 's/[[:space:]]/\n/g' | sort -u | tr -s '\n' ' ' | sed 's/^[ \t]*//g' | sed 's/[ \t]*$//g')
 }
 
 function checkSys() {
+	if [[ "$offlineMode" == "1" ]]; then
+		aliyundunProcess=$(ps -ef 2>/dev/null | grep -i 'aegis\|aliyun\|aliyundun\|assist-daemon' | grep -v 'grep\|-i' | awk -F ' ' '{print $NF}' || true)
+		[[ -n "$aliyundunProcess" ]] && echo -ne "\n[${yellow}Warning${plain}] AliYunDun detected (offline mode: skipped downloading external removal script).\n"
+		CurrentOSVer=$(grep -w "VERSION_ID=*" /etc/os-release 2>/dev/null | awk -F '=' '{print $2}' | sed 's/\"//g' | cut -d'.' -f 1)
+		local osId
+		osId=$(grep -w "^ID=" /etc/os-release 2>/dev/null | awk -F '=' '{print $2}' | tr -d '"' | tr '[:upper:]' '[:lower:]')
+		case "$osId" in
+			ubuntu) CurrentOS="Ubuntu" ;;
+			debian) CurrentOS="Debian" ;;
+			kali) CurrentOS="Kali" ;;
+			alpine) CurrentOS="AlpineLinux" ;;
+			centos) CurrentOS="CentOS" ;;
+			almalinux) CurrentOS="AlmaLinux" ;;
+			rocky) CurrentOS="RockyLinux" ;;
+			fedora) CurrentOS="Fedora" ;;
+			ol | oracle) CurrentOS="OracleLinux" ;;
+			rhel) CurrentOS="RedHatEnterpriseLinux" ;;
+			amzn) CurrentOS="AmazonLinux" ;;
+			opencloudos) CurrentOS="OpenCloudOS" ;;
+			alinux | alibaba*) CurrentOS="AlibabaCloudLinux" ;;
+			anolis) CurrentOS="OpenAnolis" ;;
+			*)
+				if [[ -f /etc/alpine-release ]]; then
+					CurrentOS="AlpineLinux"
+				elif [[ -f /etc/debian_version ]]; then
+					CurrentOS="Debian"
+				elif [[ -f /etc/redhat-release ]]; then
+					CurrentOS="CentOS"
+				else
+					CurrentOS="Linux"
+				fi
+				;;
+		esac
+		return 0
+	fi
 	# Remove AliYunDun(a guard process to support monitoring hardware status, scanning security breaches for alarm etc.) from Alibaba Cloud otherwise it will impede the installation.
 	aliyundunProcess=$(ps -ef | grep -i 'aegis\|aliyun\|aliyundun\|assist-daemon' | grep -v 'grep\|-i' | awk -F ' ' '{print $NF}')
 	[[ -n "$aliyundunProcess" ]] && {
@@ -1605,6 +1803,15 @@ function checkDIST() {
 		LinuxMirror=$(selectMirror "$Relese" "$DIST" "$VER" "$tmpMirror")
 	fi
 	if [[ "$Relese" == 'AlpineLinux' ]]; then
+		if [[ "$offlineMode" == "1" ]]; then
+			SpikCheckDIST='1'
+			DIST="$offlineAlpineBranch"
+			InitrdName="initramfs-${offlineKernelFlavor}"
+			VmLinuzName="vmlinuz-${offlineKernelFlavor}"
+			ModLoopName="modloop-${offlineKernelFlavor}"
+			LinuxMirror="file://${offlineApkRepo}"
+			return 0
+		fi
 		SpikCheckDIST='0'
 		DIST="$(echo "$tmpDIST" | sed -r 's/(.*)/\L\1/')"
 		# Recommend "edge" version of Alpine Linux to make sure to keep always updating.
@@ -1708,6 +1915,46 @@ function checkDIST() {
 # $1 is "$ipAddr", $2 is "$ip6Addr"
 # "1.1.1.1" of CloudFlare was banned in mainland of China, "1.0.0.3" will meet the same death soon later, maybe.
 function checkIpv4OrIpv6() {
+	if [[ "$offlineMode" == "1" ]]; then
+		local hasV4='0' hasV6='0'
+		if [[ -n "$1" ]] || ip -4 route show default 2>/dev/null | grep -q . || ip -4 addr show scope global 2>/dev/null | grep -q "inet "; then
+			hasV4='1'
+		fi
+		if [[ -n "$2" ]] || ip -6 route show default 2>/dev/null | grep -q . || ip -6 addr show scope global 2>/dev/null | grep -q "inet6 "; then
+			hasV6='1'
+		fi
+		if [[ "$hasV4" == "1" && "$hasV6" == "1" ]]; then
+			IPStackType="BiStack"
+		elif [[ "$hasV6" == "1" ]]; then
+			IPStackType="IPv6Stack"
+		else
+			IPStackType="IPv4Stack"
+		fi
+		[[ -n "$1" || -n "$2" ]] && {
+			if [[ -n "$1" && -z "$2" ]]; then
+				for ipCheck in "$1" "$ipGate"; do
+					verifyIPv4FormatLawfulness "$ipCheck"
+				done
+			elif [[ -n "$1" && -n "$2" ]]; then
+				for ipCheck in "$1" "$ipGate"; do
+					verifyIPv4FormatLawfulness "$ipCheck"
+				done
+				for ipCheck in "$2" "$ip6Gate"; do
+					verifyIPv6FormatLawfulness "$ipCheck"
+				done
+				IPStackType="BiStack"
+			elif [[ -z "$1" && -n "$2" ]]; then
+				for ipCheck in "$2" "$ip6Gate"; do
+					verifyIPv6FormatLawfulness "$ipCheck"
+				done
+			fi
+		}
+		[[ $(echo "$setIpStack" | grep -i "bi\|bistack\|dual\|two") ]] && IPStackType="BiStack"
+		[[ $(echo "$setIpStack" | grep -i "4\|i4\|ip4\|ipv4") ]] && IPStackType="IPv4Stack"
+		[[ $(echo "$setIpStack" | grep -i "6\|i6\|ip6\|ipv6") ]] && IPStackType="IPv6Stack"
+		[[ "$tmpSetIPv6" == "0" ]] && setIPv6="0" || setIPv6="1"
+		return 0
+	fi
 	for ((w = 1; w <= 2; w++)); do
 		IPv4DNSLookup=$(timeout 0.3s dig -4 TXT +short o-o.myaddr.l.google.com @ns3.google.com | sed 's/\"//g')
 		[[ "$IPv4DNSLookup" == "" ]] && IPv4DNSLookup=$(timeout 0.3s dig -4 TXT CH +short whoami.cloudflare @1.0.0.3 | sed 's/\"//g')
@@ -3201,8 +3448,102 @@ function alpineInstallOrDdAdditionalFiles() {
 	fi
 }
 
-# $1 is "$tmpURL".
+# $1 is "$tmpURL" (URL in online mode, or local path / file:// / --dd-device in offline mode).
 function verifyUrlValidationOfDdImages() {
+	local inputTarget="$1"
+	if [[ "$offlineMode" == "1" || "$ddSourceMode" == "device" || "$ddSourceMode" == "ram" || "$inputTarget" == /* || "$inputTarget" == ./* || "$inputTarget" == ../* || "$inputTarget" == file://* ]]; then
+		if [[ "$ddSourceMode" == "device" && -n "$ddSourceDevice" ]]; then
+			local devPart="${ddSourceDevice%%:*}"
+			local relPart="${ddSourceDevice#*:}"
+			if [[ -z "$devPart" || -z "$relPart" || "$devPart" == "$relPart" ]]; then
+				echo -ne "\n[${red}Error${plain}] --dd-device must use format '/dev/sdX1:/path/to/image.xz'!\n"
+				exit 1
+			fi
+			ddSourceDev="$devPart"
+			ddLocalPath="$relPart"
+			if command -v blkid >/dev/null 2>&1; then
+				ddSourceUuid=$(blkid -s UUID -o value "$devPart" 2>/dev/null || blkid -s PARTUUID -o value "$devPart" 2>/dev/null || true)
+			fi
+			DDURL="$ddSourceDevice"
+			inputTarget="$relPart"
+		else
+			local localFile="${inputTarget#file://}"
+			if [[ ! -f "$localFile" ]]; then
+				echo -ne "\n[${red}Error${plain}] Local DD image file not found: '$localFile'\n"
+				if [[ "$offlineMode" == "1" ]]; then
+					echo -ne "In offline mode, please provide a local image path via: -dd /path/to/image.img.xz (or .gz / .zst / .raw)\n\n"
+				fi
+				exit 1
+			fi
+			ddHostImagePath="$(cd "$(dirname "$localFile")" && pwd)/$(basename "$localFile")"
+			DDURL="$ddHostImagePath"
+			# Decide between streaming from a separate disk vs loading into RAM initramfs
+			if [[ -z "$ddSourceMode" ]]; then
+				local backingDev backingDisk relMount mntPoint
+				backingDev=$(df -P "$ddHostImagePath" 2>/dev/null | tail -n 1 | awk '{print $1}')
+				backingDisk=""
+				if [[ -n "$backingDev" && -b "$backingDev" ]] && command -v lsblk >/dev/null 2>&1; then
+					local pk
+					pk=$(lsblk -no pkname "$backingDev" 2>/dev/null | head -n 1)
+					[[ -n "$pk" ]] && backingDisk="/dev/$pk"
+				fi
+				if [[ -n "$backingDisk" && -n "$IncDisk" && "$backingDisk" != "$IncDisk" ]]; then
+					ddSourceUuid=$(blkid -s UUID -o value "$backingDev" 2>/dev/null || blkid -s PARTUUID -o value "$backingDev" 2>/dev/null || true)
+					mntPoint=$(df -P "$ddHostImagePath" 2>/dev/null | tail -n 1 | awk '{print $6}')
+					if [[ -n "$ddSourceUuid" && -n "$mntPoint" ]]; then
+						ddSourceMode="device"
+						ddSourceDev="$backingDev"
+						relMount="${ddHostImagePath#"$mntPoint"}"
+						ddLocalPath="/${relMount#/}"
+					fi
+				fi
+				if [[ -z "$ddSourceMode" ]]; then
+					ddSourceMode="ram"
+					ddLocalPath="/offline/dd-image"
+				fi
+			elif [[ "$ddSourceMode" == "ram" ]]; then
+				ddLocalPath="/offline/dd-image"
+			fi
+			# Check RAM capacity when packing DD image into initramfs RAM
+			if [[ "$ddSourceMode" == "ram" && "$setMemCheck" == "1" && -n "$TotalMem" ]]; then
+				local imgMB needMB
+				imgMB=$(du -m "$ddHostImagePath" 2>/dev/null | awk '{print $1}')
+				needMB=$((imgMB + 384))
+				if [[ -n "$imgMB" && "$TotalMem" -lt "$needMB" ]]; then
+					echo -ne "\n[${yellow}Warning${plain}] Local DD image is ${imgMB} MB; RAM mode needs ~${needMB} MB (detected ${TotalMem} MB).\n"
+					echo -ne "Tip: Place the image on a second disk/USB and use --dd-device /dev/sdX1:/path/to/img.xz, or pass --nomemcheck.\n"
+				fi
+			fi
+		fi
+		# Decompress command detection for local image
+		local lowerName
+		lowerName="$(echo "$inputTarget" | tr '[:upper:]' '[:lower:]')"
+		if [[ "$setFileType" == "gz" ]]; then
+			DEC_CMD="gunzip -dc"
+		elif [[ "$setFileType" == "xz" ]]; then
+			DEC_CMD="xzcat"
+		elif [[ "$setFileType" == "zst" ]]; then
+			DEC_CMD="zstdcat"
+		elif [[ "$setFileType" == "raw" || "$setFileType" == "img" ]]; then
+			DEC_CMD="cat"
+		elif [[ "$lowerName" == *.xz ]]; then
+			DEC_CMD="xzcat"
+		elif [[ "$lowerName" == *.gz ]]; then
+			DEC_CMD="gunzip -dc"
+		elif [[ "$lowerName" == *.zst ]]; then
+			DEC_CMD="zstdcat"
+		else
+			local magic=""
+			[[ -n "$ddHostImagePath" ]] && command -v file >/dev/null 2>&1 && magic="$(file -b "$ddHostImagePath" 2>/dev/null || true)"
+			case "$magic" in
+				*XZ*) DEC_CMD="xzcat" ;;
+				*gzip*) DEC_CMD="gunzip -dc" ;;
+				*Zstandard*) DEC_CMD="zstdcat" ;;
+				*) DEC_CMD="cat" ;;
+			esac
+		fi
+		return 0
+	fi
 	echo "$1" | grep -q '^http://\|^ftp://\|^https://'
 	[[ $? -ne '0' ]] && echo -ne "\n[${red}Error${plain}] Please input a vaild URL, only support http://, ftp:// and https:// ! \n" && exit 1
 	tmpURLCheck=$(echo $(curl -s -I -X GET $1) | grep -wi "http/[0-9]*" | awk '{print $2}')
@@ -3253,6 +3594,28 @@ else
 	[[ "$sshPORT" == "" ]] && sshPORT=$(netstat -anp | grep -i 'sshd: root' | grep -iw 'tcp6' | awk '{print $4}' | head -n 1 | awk -F':' '{print $NF}')
 	if [[ "$sshPORT" == "" ]] || [[ ! ${sshPORT} -ge "1" ]] || [[ ! ${sshPORT} -le "65535" ]] || [[ $(grep '^[[:digit:]]*$' <<<'${sshPORT}') ]]; then
 		sshPORT='22'
+	fi
+fi
+
+if [[ "$offlineMode" == "1" ]]; then
+	if [[ -z "$Relese" && "$ddMode" == "0" ]]; then
+		Relese='AlpineLinux'
+	elif [[ -n "$Relese" && "$Relese" != "AlpineLinux" && "$ddMode" == "0" ]]; then
+		echo -ne "\n[${red}Error${plain}] Native netboot installation of '${yellow}$Relese${plain}' requires downloading packages from an online mirror.\n"
+		echo -ne "In 100% offline mode, you can:\n"
+		echo -ne "  1) Install bundled Alpine Linux offline:   ${green}bash $(basename "$0") --offline -alpine${plain}\n"
+		echo -ne "  2) DD any local OS image offline:          ${green}bash $(basename "$0") --offline -dd /path/to/os-image.img.xz${plain}\n"
+		echo -ne "  3) Offline Ubuntu/RHEL/Windows with local image:\n"
+		echo -ne "     ${green}bash $(basename "$0") --offline -ubuntu 24.04 -dd /path/to/ubuntu.xz${plain}\n"
+		echo -ne "     ${green}bash $(basename "$0") --offline -windows 11 -dd /path/to/win11.xz${plain}\n"
+		echo -ne "  4) Or pass ${yellow}--online${plain} to use legacy network installation.\n\n"
+		exit 1
+	elif [[ "$ddMode" == "1" ]]; then
+		Relese='AlpineLinux'
+	fi
+	if [[ "$setNetbootXyz" == "1" ]]; then
+		echo -ne "\n[${red}Error${plain}] -netbootxyz requires internet access and cannot be used in --offline mode.\n\n"
+		exit 1
 	fi
 fi
 
@@ -3357,9 +3720,9 @@ clear
 }
 
 [[ "$ddMode" == '1' ]] && {
-	if [[ "$targetRelese" == 'Ubuntu' ]] || [[ "$targetRelese" == 'Windows' ]] || [[ "$targetRelese" == 'AlmaLinux' ]] || [[ "$targetRelese" == 'Rocky' ]]; then
+	if [[ "$offlineMode" == "1" ]] || [[ "$targetRelese" == 'Ubuntu' ]] || [[ "$targetRelese" == 'Windows' ]] || [[ "$targetRelese" == 'AlmaLinux' ]] || [[ "$targetRelese" == 'Rocky' ]]; then
 		Relese='AlpineLinux'
-		tmpDIST='edge'
+		[[ "$offlineMode" == "1" ]] && tmpDIST="$offlineAlpineBranch" || tmpDIST='edge'
 		if [[ "$targetRelese" == 'Windows' ]]; then
 			[[ "$VER" == "aarch64" || "$VER" == "arm64" ]] && {
 				echo -ne "\n[${red}Error${plain}] ${targetRelese} doesn't support ${VER} architecture.\n"
@@ -3391,7 +3754,11 @@ clear
 
 echo -ne "\n${aoiBlue}# Check Dependence${plain}\n\n"
 
-dependence awk,basename,cat,cpio,curl,cut,dirname,file,find,grep,gzip,iconv,ip,lsblk,openssl,sed,wget
+if [[ "$offlineMode" == "1" ]]; then
+	dependence awk,basename,cat,cpio,cut,dirname,find,grep,gzip,sed
+else
+	dependence awk,basename,cat,cpio,curl,cut,dirname,file,find,grep,gzip,iconv,ip,lsblk,openssl,sed,wget
+fi
 
 ipDNS1=$(echo $ipDNS | cut -d ' ' -f 1)
 ipDNS2=$(echo $ipDNS | cut -d ' ' -f 2)
@@ -3456,10 +3823,18 @@ checkWarp "warp*.conf" "wgcf*.conf" "wg[0-9].conf" "warp*" "wgcf*" "wg[0-9]" "pr
 IPv4="$ipAddr"
 MASK="$ipMask"
 GATE="$ipGate"
-if [[ -z "$IPv4" && -z "$MASK" && -z "$GATE" ]] && [[ -z "$ip6Addr" && -z "$ip6Mask" && -z "$ip6Gate" ]]; then
-	echo -ne "\n[${red}Error${plain}] The network of your machine may not be available!\n"
-	bash $0 error
-	exit 1
+if [[ -z "$IPv4" && -z "$ip6Addr" ]]; then
+	if [[ "$offlineMode" == "1" ]]; then
+		echo -ne "\n[${yellow}Warning${plain}] No active IPv4/IPv6 network detected (air-gapped host). Defaulting new OS network config to DHCP on ${interface:-eth0}.\n"
+		IPStackType="IPv4Stack"
+		Network4Config="isDHCP"
+		interface="${interface:-eth0}"
+		interface4="${interface4:-$interface}"
+	elif [[ -z "$MASK" && -z "$GATE" && -z "$ip6Mask" && -z "$ip6Gate" ]]; then
+		echo -ne "\n[${red}Error${plain}] The network of your machine may not be available!\n"
+		bash $0 error
+		exit 1
+	fi
 fi
 
 echo -ne "\n${aoiBlue}# Network Details${plain}\n"
@@ -3490,10 +3865,10 @@ echo "$TimeZone"
 echo -ne "\n${aoiBlue}# Hostname${plain}\n\n"
 echo "$HostName"
 
-if [[ -z "$tmpWORD" || "$linux_relese" == 'alpinelinux' ]]; then
+if [[ -z "$tmpWORD" ]]; then
 	tmpWORD='LeitboGi0ro'
 	myPASSWORD='$6$qE9Lqgrd0QTOq46i$YMECmKvIw2SeBP4X411I0ZWmtyMsRcBi4Rxu7HYRsqdwqSApi6zjds5UJyM4HrAoBcuLBmjPyLatGydulmCDb0'
-else
+elif [[ "$linux_relese" != 'alpinelinux' ]]; then
 	# "-1" is MD5, "-5" is SHA256, "-6" is SHA512. MD5 is no longer secure.
 	myPASSWORD=$(openssl passwd -6 ''$tmpWORD'' 2>/dev/null)
 	# Version 1.0.2k of openssl in CentOS 7 is too old that it's only support MD5, the same as Debian 9.
@@ -3516,12 +3891,12 @@ fi
 setDisk=$(echo "$setDisk" | sed 's/[A-Z]/\l&/g')
 getDisk "$setDisk" "$linux_relese"
 if [[ "$targetRelese" == 'AlmaLinux' ]] || [[ "$targetRelese" == 'Rocky' ]]; then
-	[[ "$diskCapacity" -lt "10737418240" ]] && {
+	[[ -n "$diskCapacity" && "$diskCapacity" -lt "10737418240" ]] && {
 		echo -ne "\n[${red}Error${plain}] Minimum system hard drive requirement is 10 GB! \n\n"
 		exit 1
 	}
 elif [[ "$targetRelese" == 'Windows' ]]; then
-	[[ "$diskCapacity" -lt "16106127360" ]] && {
+	[[ -n "$diskCapacity" && "$diskCapacity" -lt "16106127360" ]] && {
 		echo -ne "\n[${red}Error${plain}] Minimum system hard drive requirement is 15 GB! \n\n"
 		exit 1
 	}
@@ -3589,18 +3964,26 @@ if [[ "$ddMode" == '1' ]]; then
 		elif [[ "$VER" == "aarch64" ]]; then
 			ubuntuArchitecture="arm64"
 		fi
-		if [[ "$tmpURL" == "" ]]; then
+		if [[ "$tmpURL" == "" && -z "$ddSourceDevice" ]]; then
+			if [[ "$offlineMode" == "1" ]]; then
+				echo -ne "\n[${red}Error${plain}] In offline mode, -ubuntu requires a local DD image: -ubuntu $finalDIST -dd /path/to/ubuntu.img.xz\n\n"
+				exit 1
+			fi
 			tmpURL="https://cloud-images.a.disk.re/$targetRelese/"
 			setFileType="xz"
 			packageName="$finalDIST-server-cloudimg-$ubuntuArchitecture"
 			verifyUrlValidationOfDdImages "$tmpURL$packageName.$setFileType"
 		else
-			verifyUrlValidationOfDdImages "$tmpURL"
+			verifyUrlValidationOfDdImages "${tmpURL:-$ddSourceDevice}"
 		fi
 		ReleaseName="$targetRelese $finalDIST $ubuntuArchitecture"
 	elif [[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]]; then
 		rhelArchitecture="$VER"
-		if [[ "$tmpURL" == "" ]]; then
+		if [[ "$tmpURL" == "" && -z "$ddSourceDevice" ]]; then
+			if [[ "$offlineMode" == "1" ]]; then
+				echo -ne "\n[${red}Error${plain}] In offline mode, -$targetRelese requires a local DD image: -dd /path/to/image.xz\n\n"
+				exit 1
+			fi
 			tmpURL="https://cloud-images.a.disk.re/$targetRelese/"
 			setFileType="xz"
 			if [[ "$targetRelese" == 'AlmaLinux' ]]; then
@@ -3610,17 +3993,21 @@ if [[ "$ddMode" == '1' ]]; then
 			fi
 			verifyUrlValidationOfDdImages "$tmpURL$packageName.$setFileType"
 		else
-			verifyUrlValidationOfDdImages "$tmpURL"
+			verifyUrlValidationOfDdImages "${tmpURL:-$ddSourceDevice}"
 		fi
 		ReleaseName="$targetRelese $RedHatSeries $rhelArchitecture"
 	elif [[ "$targetRelese" == 'Windows' ]]; then
 		# If the range of IPv4 address is too narrow, it will cause IPv4 address and subnet are added with a fatal by using "CMD(*.bat script)" of
 		# "wmic nicconfig where ipenabled=true call enablestatic(%staticip%),(%subnetmask%)" on newly installed Windows OS.
-		[[ "$actualIp4Prefix" -gt "24" ]] && {
+		[[ -n "$actualIp4Prefix" && "$actualIp4Prefix" -gt "24" ]] && {
 			actualIp4Prefix="24"
 			actualIp4Subnet=$(netmask "$actualIp4Prefix")
 		}
-		if [[ -z "$tmpURL" ]]; then
+		if [[ -z "$tmpURL" && -z "$ddSourceDevice" ]]; then
+			if [[ "$offlineMode" == "1" ]]; then
+				echo -ne "\n[${red}Error${plain}] In offline mode, -windows requires a local DD image: -windows $finalDIST -dd /path/to/windows.xz\n\n"
+				exit 1
+			fi
 			tmpURL="https://dl.lamp.sh/vhd"
 			[[ $(echo "$finalDIST" | grep -i "server") ]] && tmpFinalDIST=$(echo $finalDIST | awk -F ' |-|_' '{print $2}')
 			[[ $(echo "$finalDIST" | grep -i "pro") || $(echo "$finalDIST" | grep -i "ltsc") ]] && tmpFinalDIST=$(echo $finalDIST | awk -F ' |-|_' '{print $1}')
@@ -3659,9 +4046,9 @@ if [[ "$ddMode" == '1' ]]; then
 			showFinalDIST=""
 			ReleaseName="$targetRelese"
 		fi
-		verifyUrlValidationOfDdImages "$tmpURL"
-	elif [[ -z "$targetRelese" && "$tmpURL" != "" ]]; then
-		verifyUrlValidationOfDdImages "$tmpURL"
+		verifyUrlValidationOfDdImages "${tmpURL:-$ddSourceDevice}"
+	elif [[ -z "$targetRelese" && ( "$tmpURL" != "" || -n "$ddSourceDevice" ) ]]; then
+		verifyUrlValidationOfDdImages "${tmpURL:-$ddSourceDevice}"
 		ReleaseName="Self-Modified OS"
 	else
 		echo -ne "\n[${red}Warning${plain}] Please input a vaild image URL!\n"
@@ -3770,14 +4157,23 @@ elif [[ "$linux_relese" == 'debian' ]] || [[ "$linux_relese" == 'ubuntu' ]] || [
 	MirrorFolder="$(echo "$LinuxMirror" | awk -F''${MirrorHost}'' '{print $2}')/"
 	[ -n "$MirrorFolder" ] || MirrorFolder="/"
 elif [[ "$linux_relese" == 'alpinelinux' ]]; then
-	InitrdUrl="${LinuxMirror}/${DIST}/releases/${VER}/netboot/${InitrdName}"
-	VmLinuzUrl="${LinuxMirror}/${DIST}/releases/${VER}/netboot/${VmLinuzName}"
-	ModLoopUrl="${LinuxMirror}/${DIST}/releases/${VER}/netboot/${ModLoopName}"
-	echo -ne "[${yellow}Mirror${plain}] $InitrdUrl\n\t $VmLinuzUrl\n"
-	wget --no-check-certificate -qO '/tmp/initrd.img' "$InitrdUrl"
-	[[ $? -ne '0' ]] && echo -ne "\n[${red}Error${plain}] Download '$InitrdName' for ${yellow}$linux_relese${plain} failed! \n" && exit 1
-	wget --no-check-certificate -qO '/tmp/vmlinuz' "$VmLinuzUrl"
-	[[ $? -ne '0' ]] && echo -ne "\n[${red}Error${plain}] Download '$VmLinuzName' for ${yellow}$linux_relese${plain} failed! \n" && exit 1
+	if [[ "$offlineMode" == "1" ]]; then
+		echo -ne "[${green}Offline${plain}] Loading bundled Alpine ${yellow}$DIST${plain} ($VER / $offlineKernelFlavor) kernel & initramfs...\n"
+		echo -ne "\t $offlineInitramfs\n\t $offlineVmlinuz\n"
+		cp -f "$offlineInitramfs" '/tmp/initrd.img'
+		[[ $? -ne '0' ]] && echo -ne "\n[${red}Error${plain}] Copy offline '$InitrdName' failed! \n" && exit 1
+		cp -f "$offlineVmlinuz" '/tmp/vmlinuz'
+		[[ $? -ne '0' ]] && echo -ne "\n[${red}Error${plain}] Copy offline '$VmLinuzName' failed! \n" && exit 1
+	else
+		InitrdUrl="${LinuxMirror}/${DIST}/releases/${VER}/netboot/${InitrdName}"
+		VmLinuzUrl="${LinuxMirror}/${DIST}/releases/${VER}/netboot/${VmLinuzName}"
+		ModLoopUrl="${LinuxMirror}/${DIST}/releases/${VER}/netboot/${ModLoopName}"
+		echo -ne "[${yellow}Mirror${plain}] $InitrdUrl\n\t $VmLinuzUrl\n"
+		wget --no-check-certificate -qO '/tmp/initrd.img' "$InitrdUrl"
+		[[ $? -ne '0' ]] && echo -ne "\n[${red}Error${plain}] Download '$InitrdName' for ${yellow}$linux_relese${plain} failed! \n" && exit 1
+		wget --no-check-certificate -qO '/tmp/vmlinuz' "$VmLinuzUrl"
+		[[ $? -ne '0' ]] && echo -ne "\n[${red}Error${plain}] Download '$VmLinuzName' for ${yellow}$linux_relese${plain} failed! \n" && exit 1
+	fi
 elif [[ "$linux_relese" == 'centos' ]] && [[ "$RedHatSeries" -le "7" ]]; then
 	InitrdUrl="${LinuxMirror}/${DIST}/os/${VER}/images/pxeboot/initrd.img"
 	VmLinuzUrl="${LinuxMirror}/${DIST}/os/${VER}/images/pxeboot/vmlinuz"
@@ -3869,7 +4265,11 @@ done
 [[ "$COMPTYPE" == 'lzma' ]] && UNCOMP='xz --format=lzma --decompress'
 [[ "$COMPTYPE" == 'xz' ]] && UNCOMP='xz --decompress'
 [[ "$COMPTYPE" == 'gzip' ]] && UNCOMP='gzip -d'
-$UNCOMP </tmp/$NewIMG | cpio --extract --make-directories --preserve-modification-time >>/dev/null 2>&1
+$UNCOMP </tmp/$NewIMG | cpio -idm >>/dev/null 2>&1
+if [[ ! -f /tmp/boot/init && "$linux_relese" == 'alpinelinux' ]]; then
+	echo -ne "\n[${red}Error${plain}] Failed to extract initrd.img (/tmp/boot/init missing)!\n"
+	exit 1
+fi
 
 if [[ "$linux_relese" == 'debian' ]] || [[ "$linux_relese" == 'kali' ]] || [[ "$linux_relese" == 'ubuntu' ]]; then
 	DebianPreseedProcess
@@ -3975,6 +4375,215 @@ elif [[ "$linux_relese" == 'alpinelinux' ]]; then
 	if [[ "$setAutoConfig" == "1" ]]; then
 		AlpineInitLineNum=$(grep -E -n '^exec (/bin/busybox )?switch_root' /tmp/boot/init | cut -d: -f1)
 		AlpineInitLineNum=$((AlpineInitLineNum - 1))
+		if [[ "$offlineMode" == "1" ]]; then
+			# Resolve local scripts & templates from bundled Linux_reinstall directory (zero network calls).
+			if [[ "$ddMode" == "1" && -z "$targetRelese" ]]; then
+				AlpineInitFile="$offlineAssetsRoot/DD/ddInit.sh"
+				AlpineInitFileName="ddConf.start"
+			elif [[ "$targetRelese" == 'Ubuntu' ]]; then
+				AlpineInitFile="$offlineAssetsRoot/Ubuntu/ubuntuInit.sh"
+				AlpineInitFileName="ubuntuConf.start"
+				targetLinuxMirror="archive.ubuntu.com"
+				targetLinuxSecurityMirror="security.ubuntu.com"
+				[[ "$setIPv6" == "0" ]] && setIPv6="0" || setIPv6="1"
+			elif [[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]]; then
+				AlpineInitFile="$offlineAssetsRoot/RedHat/RHELinit.sh"
+				AlpineInitFileName="rhelConf.start"
+				[[ "$setIPv6" == "0" ]] && setIPv6="0" || setIPv6="1"
+			elif [[ "$targetRelese" == 'Windows' ]]; then
+				AlpineInitFile="$offlineAssetsRoot/Windows/windowsInit.sh"
+				AlpineInitFileName="windowsConf.start"
+				windowsStaticConfigCmd="/offline/templates/SetupComplete.bat"
+			else
+				AlpineInitFile="$offlineAssetsRoot/Alpine/alpineInit.sh"
+				AlpineInitFileName="alpineConf.start"
+			fi
+			AlpineDnsFile="$offlineAssetsRoot/Alpine/network/resolv.conf"
+			AlpineMotd="$offlineAssetsRoot/Alpine/motd.sh"
+			alpineNetcfgLocal="$offlineAssetsRoot/Alpine/network/"
+			ubuntuCloudinitLocal="$offlineAssetsRoot/Ubuntu/CloudInit/"
+			rhelCloudinitLocal="$offlineAssetsRoot/RedHat/CloudInit/"
+			localCloudInitSrc=""
+			if [[ "$IPStackType" == "IPv4Stack" ]]; then
+				if [[ "$Network4Config" == "isStatic" ]]; then
+					AlpineNetworkConf="${alpineNetcfgLocal}ipv4_static_interfaces"
+					[[ "$targetRelese" == 'Ubuntu' ]] && localCloudInitSrc="${ubuntuCloudinitLocal}ipv4_static_interfaces.cfg"
+					[[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]] && localCloudInitSrc="${rhelCloudinitLocal}ipv4_static_interfaces.cfg"
+				else
+					AlpineNetworkConf="${alpineNetcfgLocal}ipv4_dhcp_interfaces"
+					[[ "$targetRelese" == 'Ubuntu' ]] && localCloudInitSrc="${ubuntuCloudinitLocal}dhcp_interfaces.cfg"
+					[[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]] && localCloudInitSrc="${rhelCloudinitLocal}dhcp_interfaces.cfg"
+				fi
+				networkAdapter="${interface4:-eth0}"
+			elif [[ "$IPStackType" == "BiStack" ]]; then
+				if [[ "$Network4Config" == "isDHCP" && "$Network6Config" == "isDHCP" ]]; then
+					AlpineNetworkConf="${alpineNetcfgLocal}ipv4_ipv6_dhcp_interfaces"
+					[[ "$targetRelese" == 'Ubuntu' ]] && localCloudInitSrc="${ubuntuCloudinitLocal}dhcp_interfaces.cfg"
+					[[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]] && localCloudInitSrc="${rhelCloudinitLocal}dhcp_interfaces.cfg"
+				elif [[ "$Network4Config" == "isDHCP" && "$Network6Config" == "isStatic" ]]; then
+					AlpineNetworkConf="${alpineNetcfgLocal}ipv4_dhcp_ipv6_static_interfaces"
+					[[ "$targetRelese" == 'Ubuntu' ]] && localCloudInitSrc="${ubuntuCloudinitLocal}ipv4_dhcp_ipv6_static_interfaces.cfg"
+					[[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]] && localCloudInitSrc="${rhelCloudinitLocal}ipv4_dhcp_ipv6_static_interfaces.cfg"
+				elif [[ "$Network4Config" == "isStatic" && "$Network6Config" == "isDHCP" ]]; then
+					AlpineNetworkConf="${alpineNetcfgLocal}ipv4_static_ipv6_dhcp_interfaces"
+					[[ "$targetRelese" == 'Ubuntu' ]] && localCloudInitSrc="${ubuntuCloudinitLocal}ipv4_static_ipv6_dhcp_interfaces.cfg"
+					[[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]] && localCloudInitSrc="${rhelCloudinitLocal}ipv4_static_ipv6_dhcp_interfaces.cfg"
+				else
+					AlpineNetworkConf="${alpineNetcfgLocal}ipv4_ipv6_static_interfaces"
+					[[ "$targetRelese" == 'Ubuntu' ]] && localCloudInitSrc="${ubuntuCloudinitLocal}ipv4_static_ipv6_static_interfaces.cfg"
+					[[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]] && localCloudInitSrc="${rhelCloudinitLocal}ipv4_static_ipv6_static_interfaces.cfg"
+				fi
+				[[ "$iAddrNum" -ge "2" || "$i6AddrNum" -ge "2" ]] && AlpineNetworkConf="${alpineNetcfgLocal}ipv4_static_interfaces"
+				networkAdapter="${interface4:-eth0}"
+			elif [[ "$IPStackType" == "IPv6Stack" ]]; then
+				if [[ "$Network6Config" == "isStatic" ]]; then
+					AlpineNetworkConf="${alpineNetcfgLocal}ipv6_static_interfaces"
+					[[ "$targetRelese" == 'Ubuntu' ]] && localCloudInitSrc="${ubuntuCloudinitLocal}ipv6_static_interfaces.cfg"
+					[[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]] && localCloudInitSrc="${rhelCloudinitLocal}ipv6_static_interfaces.cfg"
+				else
+					AlpineNetworkConf="${alpineNetcfgLocal}ipv6_dhcp_interfaces"
+					[[ "$targetRelese" == 'Ubuntu' ]] && localCloudInitSrc="${ubuntuCloudinitLocal}dhcp_interfaces.cfg"
+					[[ "$targetRelese" == 'AlmaLinux' || "$targetRelese" == 'Rocky' ]] && localCloudInitSrc="${rhelCloudinitLocal}dhcp_interfaces.cfg"
+				fi
+				networkAdapter="${interface6:-eth0}"
+			fi
+			[[ -n "$localCloudInitSrc" ]] && cloudInitUrl="/offline/templates/cloud-init.cfg"
+
+			# Prepare lightweight staging dir for concatenated offline cpio (scripts, templates, repo, modloop)
+			OFFLINE_STAGE="/tmp/offline_cpio_stage"
+			rm -rf "$OFFLINE_STAGE"
+			mkdir -p "$OFFLINE_STAGE/offline/scripts" "$OFFLINE_STAGE/offline/templates"
+			cp -f "$AlpineInitFile" "$OFFLINE_STAGE/offline/scripts/${AlpineInitFileName}"
+			chmod a+x "$OFFLINE_STAGE/offline/scripts/${AlpineInitFileName}"
+			[[ -f "$AlpineNetworkConf" ]] && cp -f "$AlpineNetworkConf" "$OFFLINE_STAGE/offline/templates/tmp_interfaces"
+			[[ -f "$AlpineDnsFile" ]] && cp -f "$AlpineDnsFile" "$OFFLINE_STAGE/offline/templates/resolv.conf"
+			[[ "$setMotd" == "1" && -f "$AlpineMotd" ]] && cp -f "$AlpineMotd" "$OFFLINE_STAGE/offline/templates/motd.sh"
+			[[ -n "$localCloudInitSrc" && -f "$localCloudInitSrc" ]] && cp -f "$localCloudInitSrc" "$OFFLINE_STAGE/offline/templates/cloud-init.cfg"
+			[[ "$targetRelese" == 'Windows' && -f "$offlineAssetsRoot/Windows/SetupComplete.bat" ]] && cp -f "$offlineAssetsRoot/Windows/SetupComplete.bat" "$OFFLINE_STAGE/offline/templates/SetupComplete.bat"
+			# Symlink large read-only assets so cpio -L packs them without duplicating disk/tmpfs space
+			ln -s "$offlineModloop" "$OFFLINE_STAGE/offline/modloop-${offlineKernelFlavor}"
+			ln -s "$offlineApkRepo" "$OFFLINE_STAGE/offline/repo"
+			if [[ "$ddSourceMode" == "ram" && -n "$ddHostImagePath" && -f "$ddHostImagePath" ]]; then
+				ln -s "$ddHostImagePath" "$OFFLINE_STAGE/offline/dd-image"
+			fi
+
+			writeMultipleIpv4Addresses "$iAddrNum"
+			writeMultipleIpv6Addresses "$i6AddrNum"
+
+			cat <<EOF | sed -i "${AlpineInitLineNum}r /dev/stdin" /tmp/boot/init
+# [OFFLINE MODE] Relocate bundled offline assets from initramfs /offline into \$sysroot before switch_root.
+mkdir -p \$sysroot/offline \$sysroot/lib \$sysroot/etc/apk \$sysroot/etc/network \$sysroot/etc/local.d \$sysroot/etc/profile.d \$sysroot/root
+if [ -f /offline/modloop-${offlineKernelFlavor} ]; then
+	cp -f /offline/modloop-${offlineKernelFlavor} \$sysroot/lib/modloop-${offlineKernelFlavor} && rm -f /offline/modloop-${offlineKernelFlavor}
+fi
+if [ -d /offline/repo ]; then
+	cp -a /offline/repo \$sysroot/offline/repo && rm -rf /offline/repo
+fi
+if [ -d /offline/scripts ]; then
+	cp -a /offline/scripts \$sysroot/offline/scripts && rm -rf /offline/scripts
+fi
+if [ -d /offline/templates ]; then
+	cp -a /offline/templates \$sysroot/offline/templates && rm -rf /offline/templates
+fi
+if [ -f /offline/dd-image ]; then
+	cp -f /offline/dd-image \$sysroot/offline/dd-image && rm -f /offline/dd-image
+fi
+rm -rf /offline
+
+# Patch Alpine OpenRC modloop service so local absolute paths (modloop=/lib/modloop-*) mount directly without network.
+if [ -f \$sysroot/etc/init.d/modloop ]; then
+	awk '{
+		print
+		if (\$0 ~ /case "\$KOPT_modloop" in/) {
+			print "\t\t/*) if [ -f \"\$KOPT_modloop\" ]; then modloop=\"\$KOPT_modloop\"; fi ;;"
+		}
+	}' \$sysroot/etc/init.d/modloop > \$sysroot/etc/init.d/modloop.offline && \
+	mv -f \$sysroot/etc/init.d/modloop.offline \$sysroot/etc/init.d/modloop && \
+	chmod +x \$sysroot/etc/init.d/modloop
+fi
+
+# Point sysroot apk repositories to local offline repository.
+cat >\$sysroot/etc/apk/repositories <<'OFFREPOEOF'
+/offline/repo/main
+/offline/repo/community
+OFFREPOEOF
+
+# Copy local network template, resolv.conf, and optional motd (zero network calls).
+[ -f \$sysroot/offline/templates/tmp_interfaces ] && cp -f \$sysroot/offline/templates/tmp_interfaces \$sysroot/etc/network/tmp_interfaces
+if [ -f \$sysroot/offline/templates/resolv.conf ]; then
+	rm -rf \$sysroot/etc/resolv.conf
+	cp -f \$sysroot/offline/templates/resolv.conf \$sysroot/etc/resolv.conf
+fi
+if [ "${setMotd}" = "1" ] && [ -f \$sysroot/offline/templates/motd.sh ]; then
+	rm -rf \$sysroot/etc/motd
+	cp -f \$sysroot/offline/templates/motd.sh \$sysroot/etc/profile.d/motd.sh
+	chmod a+x \$sysroot/etc/profile.d/motd.sh
+fi
+
+# Create prerequisite initial configs in \$sysroot/root/alpine.config.
+echo '' > \$sysroot/root/alpine.config
+echo "offlineMode  1" >> \$sysroot/root/alpine.config
+echo "offlineKernelFlavor  ${offlineKernelFlavor}" >> \$sysroot/root/alpine.config
+echo "DD_SOURCE_MODE  ${ddSourceMode}" >> \$sysroot/root/alpine.config
+echo "DD_LOCAL_PATH  ${ddLocalPath}" >> \$sysroot/root/alpine.config
+echo "DD_SOURCE_UUID  ${ddSourceUuid}" >> \$sysroot/root/alpine.config
+echo "DD_SOURCE_DEV  ${ddSourceDev}" >> \$sysroot/root/alpine.config
+echo "alpineArchitecture  ${alpineArchitecture}" >> \$sysroot/root/alpine.config
+echo "ubuntuArchitecture  ${ubuntuArchitecture}" >> \$sysroot/root/alpine.config
+echo "rhelArchitecture  ${rhelArchitecture}" >> \$sysroot/root/alpine.config
+echo "IncDisk  ${IncDisk}" >> \$sysroot/root/alpine.config
+echo "LinuxMirror  /offline/repo" >> \$sysroot/root/alpine.config
+echo "alpineVer  ${DIST}" >> \$sysroot/root/alpine.config
+echo "ubuntuDigital  ${ubuntuDigital}" >> \$sysroot/root/alpine.config
+echo "targetRelese  ${targetRelese}" >> \$sysroot/root/alpine.config
+echo "RedHatSeries  ${RedHatSeries}" >> \$sysroot/root/alpine.config
+echo "targetLinuxMirror  ${targetLinuxMirror}" >> \$sysroot/root/alpine.config
+echo "targetLinuxSecurityMirror  ${targetLinuxSecurityMirror}" >> \$sysroot/root/alpine.config
+echo "TimeZone  ${TimeZone}" >> \$sysroot/root/alpine.config
+echo 'tmpWORD  '$tmpWORD'' >> \$sysroot/root/alpine.config
+echo "sshPORT  ${sshPORT}" >> \$sysroot/root/alpine.config
+echo "networkAdapter  ${networkAdapter}" >> \$sysroot/root/alpine.config
+echo "Network4Config  ${Network4Config}" >> \$sysroot/root/alpine.config
+echo "IPv4  ${IPv4}" >> \$sysroot/root/alpine.config
+echo "MASK  ${MASK}" >> \$sysroot/root/alpine.config
+echo "ipPrefix  ${ipPrefix}" >> \$sysroot/root/alpine.config
+echo "actualIp4Prefix  ${actualIp4Prefix}" >> \$sysroot/root/alpine.config
+echo "actualIp4Subnet  ${actualIp4Subnet}" >> \$sysroot/root/alpine.config
+echo "GATE  ${GATE}" >> \$sysroot/root/alpine.config
+echo "actualIp4Gate  ${actualIp4Gate}" >> \$sysroot/root/alpine.config
+echo "BurnIrregularIpv4Status  ${BurnIrregularIpv4Status}" >> \$sysroot/root/alpine.config
+echo "ipDNS1  ${ipDNS1}" >> \$sysroot/root/alpine.config
+echo "ipDNS2  ${ipDNS2}" >> \$sysroot/root/alpine.config
+echo "iAddrNum  ${iAddrNum}" >> \$sysroot/root/alpine.config
+echo "writeIpsCmd  "'''${writeIpsCmd}''' >> \$sysroot/root/alpine.config
+echo "Network6Config  ${Network6Config}" >> \$sysroot/root/alpine.config
+echo "ip6Addr  ${ip6Addr}" >> \$sysroot/root/alpine.config
+echo "ip6Mask  ${ip6Mask}" >> \$sysroot/root/alpine.config
+echo "actualIp6Prefix  ${actualIp6Prefix}" >> \$sysroot/root/alpine.config
+echo "ip6Gate  ${ip6Gate}" >> \$sysroot/root/alpine.config
+echo "ip6DNS1  ${ip6DNS1}" >> \$sysroot/root/alpine.config
+echo "ip6DNS2  ${ip6DNS2}" >> \$sysroot/root/alpine.config
+echo "i6AddrNum  ${i6AddrNum}" >> \$sysroot/root/alpine.config
+echo "writeIp6sCmd  "'''${writeIp6sCmd}''' >> \$sysroot/root/alpine.config
+echo "setIPv6  ${setIPv6}" >> \$sysroot/root/alpine.config
+echo "HostName  ${HostName}" >> \$sysroot/root/alpine.config
+echo "virtualizationStatus  ${virtualizationStatus}" >> \$sysroot/root/alpine.config
+echo "serialConsolePropertiesForGrub  ${serialConsolePropertiesForGrub}" >> \$sysroot/root/alpine.config
+echo "setFail2banStatus  ${setFail2banStatus}" >> \$sysroot/root/alpine.config
+echo "setMotd  ${setMotd}" >> \$sysroot/root/alpine.config
+echo "lowMemMode  ${lowMemMode}" >> \$sysroot/root/alpine.config
+echo "DDURL  ${DDURL}" >> \$sysroot/root/alpine.config
+echo "DEC_CMD  ${DEC_CMD}" >> \$sysroot/root/alpine.config
+echo "cloudInitUrl  ${cloudInitUrl}" >> \$sysroot/root/alpine.config
+echo "windowsStaticConfigCmd  ${windowsStaticConfigCmd}" >> \$sysroot/root/alpine.config
+
+# Install local startup program (zero network calls).
+cp -f \$sysroot/offline/scripts/${AlpineInitFileName} \$sysroot/etc/local.d/${AlpineInitFileName}
+chmod a+x \$sysroot/etc/local.d/${AlpineInitFileName}
+mkdir -p \$sysroot/etc/runlevels/default
+ln -sf /etc/init.d/local \$sysroot/etc/runlevels/default/local
+EOF
+		else
 		if [[ "$IsCN" == "cn" ]]; then
 			alpineInstallOrDdAdditionalFiles "https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Alpine/alpineInit.sh" "https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Alpine/network/resolv_cn.conf" "https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Alpine/motd.sh" "mirrors.ustc.edu.cn" "mirrors.tuna.tsinghua.edu.cn" "https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Ubuntu/ubuntuInit.sh" "https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Windows/windowsInit.sh" "https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/Windows/SetupComplete.bat" "https://gitee.com/mb9e8j2/Tools/raw/master/Linux_reinstall/RedHat/RHELinit.sh" "mirrors.ustc.edu.cn"
 		else
@@ -4263,6 +4872,7 @@ wget --no-check-certificate -O \$sysroot/etc/local.d/${AlpineInitFileName} ${Alp
 chmod a+x \$sysroot/etc/local.d/${AlpineInitFileName}
 ln -s /etc/init.d/local \$sysroot/etc/runlevels/default/
 EOF
+		fi
 	fi
 elif [[ "$linux_relese" == 'centos' ]] || [[ "$linux_relese" == 'rockylinux' ]] || [[ "$linux_relese" == 'almalinux' ]] || [[ "$linux_relese" == 'fedora' ]]; then
 	AuthMethod="authselect --useshadow --passalgo sha512"
@@ -4502,6 +5112,11 @@ fi
 rm -rf /boot/initrd.img
 rm -rf /boot/vmlinuz
 find . | cpio -o -H newc | gzip -1 >/tmp/initrd.img
+if [[ "$offlineMode" == "1" && -n "$OFFLINE_STAGE" && -d "$OFFLINE_STAGE/offline" ]]; then
+	echo -ne "\n[${green}Offline${plain}] Appending bundled Alpine repo, modloop, scripts${ddSourceMode:+ & local DD image} into initrd.img...\n"
+	(cd "$OFFLINE_STAGE" && find -L offline | cpio -o -H newc -L 2>/dev/null) >>/tmp/initrd.img
+	rm -rf "$OFFLINE_STAGE"
+fi
 
 # Grub config start
 # Debian/Ubuntu/Kali/AlpineLinux Grub1 setting start
@@ -4598,21 +5213,27 @@ if [[ ! -z "$GRUBTYPE" && "$GRUBTYPE" == "isGrub1" ]]; then
 			# The same behavior for grub2.
 			BOOT_OPTION="auto=true $Add_OPTION hostname=$HostName domain=$linux_relese quiet"
 		elif [[ "$linux_relese" == 'alpinelinux' ]]; then
-			# Reference: https://wiki.alpinelinux.org/wiki/PXE_boot
-			# IPv4 dhcp config:
-			# ip=dhcp or not assign it.
-			# Allow a valid IPv4 static config:
-			# ip=client-ip::geteway:mask::adapter::dns:
-			# Sample:
-			# ip=179.86.100.76::179.86.100.1:255.255.255.0::eth0::1.0.0.1 8.8.8.8:
-			# Any of IPv6 address format can't be recognized.
-			if [[ "$IPStackType" == "BiStack" || "$IPStackType" == "IPv4Stack" ]]; then
-				[[ "$Network4Config" == "isStatic" ]] && Add_OPTION="ip=$IPv4::$GATE:$MASK::$interface4::$ipDNS:" || Add_OPTION="ip=dhcp"
-				[[ "$BurnIrregularIpv4Status" == "1" ]] && Add_OPTION="ip=$IPv4:::$ipMask::$interface4::$ipDNS:"
-			elif [[ "$IPStackType" == "IPv6Stack" ]]; then
-				[[ "$Network6Config" == "isStatic" ]] && Add_OPTION="ip=$fakeIpv4:::$fakeIpMask::$interface6:::" || Add_OPTION="ip=dhcp"
+			if [[ "$offlineMode" == "1" ]]; then
+				offlineRootFlags=""
+				[[ "$ddSourceMode" == "ram" ]] && offlineRootFlags="rootflags=size=80%"
+				BOOT_OPTION="alpine_repo=/offline/repo/main,/offline/repo/community modloop=/lib/modloop-${offlineKernelFlavor} modloop_verify=no $offlineRootFlags"
+			else
+				# Reference: https://wiki.alpinelinux.org/wiki/PXE_boot
+				# IPv4 dhcp config:
+				# ip=dhcp or not assign it.
+				# Allow a valid IPv4 static config:
+				# ip=client-ip::geteway:mask::adapter::dns:
+				# Sample:
+				# ip=179.86.100.76::179.86.100.1:255.255.255.0::eth0::1.0.0.1 8.8.8.8:
+				# Any of IPv6 address format can't be recognized.
+				if [[ "$IPStackType" == "BiStack" || "$IPStackType" == "IPv4Stack" ]]; then
+					[[ "$Network4Config" == "isStatic" ]] && Add_OPTION="ip=$IPv4::$GATE:$MASK::$interface4::$ipDNS:" || Add_OPTION="ip=dhcp"
+					[[ "$BurnIrregularIpv4Status" == "1" ]] && Add_OPTION="ip=$IPv4:::$ipMask::$interface4::$ipDNS:"
+				elif [[ "$IPStackType" == "IPv6Stack" ]]; then
+					[[ "$Network6Config" == "isStatic" ]] && Add_OPTION="ip=$fakeIpv4:::$fakeIpMask::$interface6:::" || Add_OPTION="ip=dhcp"
+				fi
+				BOOT_OPTION="alpine_repo=$LinuxMirror/$DIST/main/ modloop=$ModLoopUrl $Add_OPTION"
 			fi
-			BOOT_OPTION="alpine_repo=$LinuxMirror/$DIST/main/ modloop=$ModLoopUrl $Add_OPTION"
 		elif [[ "$linux_relese" == 'centos' ]] || [[ "$linux_relese" == 'rockylinux' ]] || [[ "$linux_relese" == 'almalinux' ]] || [[ "$linux_relese" == 'fedora' ]]; then
 			ipv6ForRedhatGrub
 			# The method for Redhat series installer to search network adapter automatically is to set "ksdevice=link" in grub file of the current system for netboot install file which need to be loaded after restart.
@@ -4821,13 +5442,19 @@ elif [[ ! -z "$GRUBTYPE" && "$GRUBTYPE" == "isGrub2" ]]; then
 		if [[ "$linux_relese" == 'ubuntu' || "$linux_relese" == 'debian' || "$linux_relese" == 'kali' ]]; then
 			BOOT_OPTION="auto=true $Add_OPTION hostname=$HostName domain=$linux_relese quiet"
 		elif [[ "$linux_relese" == 'alpinelinux' ]]; then
-			if [[ "$IPStackType" == "BiStack" || "$IPStackType" == "IPv4Stack" ]]; then
-				[[ "$Network4Config" == "isStatic" ]] && Add_OPTION="ip=$IPv4::$GATE:$MASK::$interface4::$ipDNS:" || Add_OPTION="ip=dhcp"
-				[[ "$BurnIrregularIpv4Status" == "1" ]] && Add_OPTION="ip=$IPv4:::$ipMask::$interface4::$ipDNS:"
-			elif [[ "$IPStackType" == "IPv6Stack" ]]; then
-				[[ "$Network6Config" == "isStatic" ]] && Add_OPTION="ip=$fakeIpv4:::$fakeIpMask::$interface6:::" || Add_OPTION="ip=dhcp"
+			if [[ "$offlineMode" == "1" ]]; then
+				offlineRootFlags=""
+				[[ "$ddSourceMode" == "ram" ]] && offlineRootFlags="rootflags=size=80%"
+				BOOT_OPTION="alpine_repo=/offline/repo/main,/offline/repo/community modloop=/lib/modloop-${offlineKernelFlavor} modloop_verify=no $offlineRootFlags"
+			else
+				if [[ "$IPStackType" == "BiStack" || "$IPStackType" == "IPv4Stack" ]]; then
+					[[ "$Network4Config" == "isStatic" ]] && Add_OPTION="ip=$IPv4::$GATE:$MASK::$interface4::$ipDNS:" || Add_OPTION="ip=dhcp"
+					[[ "$BurnIrregularIpv4Status" == "1" ]] && Add_OPTION="ip=$IPv4:::$ipMask::$interface4::$ipDNS:"
+				elif [[ "$IPStackType" == "IPv6Stack" ]]; then
+					[[ "$Network6Config" == "isStatic" ]] && Add_OPTION="ip=$fakeIpv4:::$fakeIpMask::$interface6:::" || Add_OPTION="ip=dhcp"
+				fi
+				BOOT_OPTION="alpine_repo=$LinuxMirror/$DIST/main/ modloop=$ModLoopUrl $Add_OPTION"
 			fi
-			BOOT_OPTION="alpine_repo=$LinuxMirror/$DIST/main/ modloop=$ModLoopUrl $Add_OPTION"
 		elif [[ "$linux_relese" == 'centos' ]] || [[ "$linux_relese" == 'rockylinux' ]] || [[ "$linux_relese" == 'almalinux' ]] || [[ "$linux_relese" == 'fedora' ]]; then
 			ipv6ForRedhatGrub
 			BOOT_OPTION="inst.ks=file://ks.cfg $Add_OPTION inst.nomemcheck quiet $ipv6StaticConfForKsGrub"
@@ -4861,6 +5488,15 @@ fi
 checkAndReplaceEfiGrub
 
 if [[ "$loaderMode" == "0" ]]; then
+	if [[ "$offlineMode" == "1" ]]; then
+		needBootMB=$(du -m /tmp/initrd.img /tmp/vmlinuz 2>/dev/null | awk '{s+=$1} END{print s+16}')
+		availBootMB=$(df -Pm /boot 2>/dev/null | tail -n 1 | awk '{print $4}')
+		if [[ -n "$needBootMB" && -n "$availBootMB" && "$availBootMB" -lt "$needBootMB" ]]; then
+			echo -ne "\n[${red}Error${plain}] /boot has only ${availBootMB} MB free, but offline initrd.img + vmlinuz require ~${needBootMB} MB!\n"
+			echo -ne "Tip: Clean old kernels in /boot, or use --dd-device /dev/sdX1:/path/to/image.xz to keep DD image out of /boot.\n\n"
+			exit 1
+		fi
+	fi
 	# sleep 5 && reboot || sudo reboot >/dev/null 2>&1
 	cp -f /tmp/initrd.img /boot/initrd.img || sudo cp -f /tmp/initrd.img /boot/initrd.img
 	cp -f /tmp/vmlinuz /boot/vmlinuz || sudo cp -f /tmp/vmlinuz /boot/vmlinuz
@@ -4889,4 +5525,4 @@ fi
 }
 
 echo -ne "\n[${green}Finish${plain}] Input '${yellow}reboot${plain}' to continue the subsequential installation.\n"
-exit 1
+exit 0

@@ -23,12 +23,24 @@ insertIntoFile() {
 rm -f /etc/local.d/alpineConf.start
 rm -f /etc/runlevels/default/local
 
-# Install necessary components.
-apk update
-apk add bash coreutils grep sed
-
-# Get Alpine Linux configurations.
+# Get Alpine Linux configurations first (supports 100% offline mode).
 confFile="/root/alpine.config"
+offlineMode=$(grep -E "^offlineMode[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+offlineKernelFlavor=$(grep -E "^offlineKernelFlavor[[:space:]]+" "$confFile" 2>/dev/null | head -n 1 | awk '{print $2}')
+
+if [ "$offlineMode" = "1" ]; then
+	cat >/etc/apk/repositories <<'REPOEOF'
+/offline/repo/main
+/offline/repo/community
+REPOEOF
+	APK_NET_FLAG="--no-network"
+	apk add $APK_NET_FLAG bash coreutils grep sed
+else
+	APK_NET_FLAG=""
+	# Install necessary components.
+	apk update
+	apk add bash coreutils grep sed
+fi
 
 # Read configs from initial file.
 IncDisk=$(grep "IncDisk" $confFile | awk '{print $2}')
@@ -83,20 +95,31 @@ EOF
 fi
 
 # Reset configurations of repositories
-true >/etc/apk/repositories
-setup-apkrepos $LinuxMirror/$alpineVer/main
-setup-apkcache /var/cache/apk
+if [ "$offlineMode" = "1" ]; then
+	cat >/etc/apk/repositories <<'REPOEOF'
+/offline/repo/main
+/offline/repo/community
+REPOEOF
+	mkdir -p /var/cache/apk
+else
+	true >/etc/apk/repositories
+	setup-apkrepos $LinuxMirror/$alpineVer/main
+	setup-apkcache /var/cache/apk
 
-# Add community mirror
-sed -i '$a\'$LinuxMirror'/'$alpineVer'/community' /etc/apk/repositories
-# Add edge testing to the repositories
-# sed -i '$a\'$LinuxMirror'/edge/testing' /etc/apk/repositories
+	# Add community mirror
+	sed -i '$a\'$LinuxMirror'/'$alpineVer'/community' /etc/apk/repositories
+	# Add edge testing to the repositories
+	# sed -i '$a\'$LinuxMirror'/edge/testing' /etc/apk/repositories
+fi
 
 # Synchronize time from hardware
 hwclock -s || true
 
 # Install and enable ssh
 echo root:${tmpWORD} | chpasswd
+if [ "$offlineMode" = "1" ]; then
+	apk add --no-network openssh || true
+fi
 printf '\nyes' | setup-sshd
 sed -ri 's/^#?Port.*/Port '${sshPORT}'/g' /etc/ssh/sshd_config
 
@@ -104,7 +127,7 @@ sed -ri 's/^#?Port.*/Port '${sshPORT}'/g' /etc/ssh/sshd_config
 # https://wiki.alpinelinux.org/wiki/Configure_Networking
 #
 # Config dhcpcd
-apk add dhcpcd
+apk add $APK_NET_FLAG dhcpcd
 sed -i '/^slaac private/s/^/#/' /etc/dhcpcd.conf
 sed -i '/^#slaac hwaddr/s/^#//' /etc/dhcpcd.conf
 # Setup adapter.
@@ -151,9 +174,15 @@ echo "$HostName" >/etc/hostname
 hostname -F /etc/hostname
 
 # Localization
-setup-keymap us us
-setup-timezone -i ${TimeZone}
-setup-ntp chrony || true
+setup-keymap us us || true
+if [ "$offlineMode" = "1" ]; then
+	apk add --no-network tzdata chrony || true
+	setup-timezone -i ${TimeZone} || true
+	rc-update add chronyd default 2>/dev/null || true
+else
+	setup-timezone -i ${TimeZone}
+	setup-ntp chrony || true
+fi
 
 # In arm netboot initramfs init,
 # if rtc hardware is detected, add hwclock for system, otherwise add swclock,
@@ -177,8 +206,8 @@ sed -ri 's/ash/bash/g' /etc/passwd
 
 # Insall more components.
 if [[ "$setFail2banStatus" == "1" && "$lowMemMode" != "1" ]]; then
-	apk update
-	apk add bind-tools curl e2fsprogs fail2ban grub lsblk lsof net-tools util-linux vim wget
+	[ "$offlineMode" != "1" ] && apk update
+	apk add $APK_NET_FLAG bind-tools curl e2fsprogs fail2ban grub lsblk lsof net-tools util-linux vim wget
 	# Config fail2ban
 	sed -i '/^\[Definition\]/a allowipv6 = auto' /etc/fail2ban/fail2ban.conf
 	rc-update add fail2ban
@@ -186,8 +215,13 @@ if [[ "$setFail2banStatus" == "1" && "$lowMemMode" != "1" ]]; then
 elif [[ "$lowMemMode" == "1" ]]; then
 	echo ""
 else
-	apk update
-	apk add bind-tools curl e2fsprogs grub lsblk lsof net-tools util-linux vim wget
+	[ "$offlineMode" != "1" ] && apk update
+	apk add $APK_NET_FLAG bind-tools curl e2fsprogs grub lsblk lsof net-tools util-linux vim wget
+fi
+
+# Mark offline-installed system so MOTD skips external public-IP probes.
+if [ "$offlineMode" = "1" ]; then
+	touch /etc/offline-installed
 fi
 
 # Make a blank motd to avoid Alpine Linux writes a new one.
@@ -196,8 +230,12 @@ fi
 	touch /etc/motd
 }
 
-# Use kernel "virt" if be executed on virtual machine.
-[[ "$virtualizationStatus" == "1" ]] && kernelType="virt" || kernelType="lts"
+# Use kernel "virt" if be executed on virtual machine, or bundled offline kernel flavor.
+if [ "$offlineMode" = "1" ]; then
+	kernelType="${offlineKernelFlavor:-virt}"
+else
+	[[ "$virtualizationStatus" == "1" ]] && kernelType="virt" || kernelType="lts"
+fi
 
 # Install to hard drive.
 KERNELOPTS="$serialConsolePropertiesForGrub"

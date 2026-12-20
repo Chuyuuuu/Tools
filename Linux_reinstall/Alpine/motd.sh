@@ -173,31 +173,38 @@ if have_cmd ip; then
   fi
 fi
 
-# ------------------ 5) public IP ------------------
+# ------------------ 5) IP address (offline-safe) ------------------
 IPv4=""
 IPv6=""
 
-# Prefer dig (same as your original), fallback to curl/wget if present
-if have_cmd dig; then
-  IPv4="$(run_timeout 1 dig -4 TXT +short o-o.myaddr.l.google.com @ns3.google.com | head -n 1 | tr -d '"')"
-  [ -z "$IPv4" ] && IPv4="$(run_timeout 1 dig -4 TXT CH +short whoami.cloudflare @1.0.0.3 | head -n 1 | tr -d '"')"
+if [ -f /etc/offline-installed ] || [ "${OFFLINE_MODE:-0}" = "1" ]; then
+  if have_cmd ip; then
+    IPv4="$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1)"
+    IPv6="$(ip -6 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1)"
+  fi
+else
+  # Prefer dig (same as your original), fallback to curl/wget if present
+  if have_cmd dig; then
+    IPv4="$(run_timeout 1 dig -4 TXT +short o-o.myaddr.l.google.com @ns3.google.com | head -n 1 | tr -d '"')"
+    [ -z "$IPv4" ] && IPv4="$(run_timeout 1 dig -4 TXT CH +short whoami.cloudflare @1.0.0.3 | head -n 1 | tr -d '"')"
 
-  IPv6="$(run_timeout 1 dig -6 TXT +short o-o.myaddr.l.google.com @ns3.google.com | head -n 1 | tr -d '"')"
-  [ -z "$IPv6" ] && IPv6="$(run_timeout 1 dig -6 TXT CH +short whoami.cloudflare @2606:4700:4700::1003 | head -n 1 | tr -d '"')"
-fi
+    IPv6="$(run_timeout 1 dig -6 TXT +short o-o.myaddr.l.google.com @ns3.google.com | head -n 1 | tr -d '"')"
+    [ -z "$IPv6" ] && IPv6="$(run_timeout 1 dig -6 TXT CH +short whoami.cloudflare @2606:4700:4700::1003 | head -n 1 | tr -d '"')"
+  fi
 
-if [ -z "$IPv4" ] && have_cmd curl; then
-  IPv4="$(run_timeout 2 curl -4 -fsS https://api.ipify.org | head -n 1)"
-fi
-if [ -z "$IPv6" ] && have_cmd curl; then
-  IPv6="$(run_timeout 2 curl -6 -fsS https://api64.ipify.org | head -n 1)"
-fi
+  if [ -z "$IPv4" ] && have_cmd curl; then
+    IPv4="$(run_timeout 2 curl -4 -fsS https://api.ipify.org | head -n 1)"
+  fi
+  if [ -z "$IPv6" ] && have_cmd curl; then
+    IPv6="$(run_timeout 2 curl -6 -fsS https://api64.ipify.org | head -n 1)"
+  fi
 
-if [ -z "$IPv4" ] && have_cmd wget; then
-  IPv4="$(run_timeout 2 wget -T 2 -qO- https://api.ipify.org | head -n 1)"
-fi
-if [ -z "$IPv6" ] && have_cmd wget; then
-  IPv6="$(run_timeout 2 wget -T 2 -qO- https://api64.ipify.org | head -n 1)"
+  if [ -z "$IPv4" ] && have_cmd wget; then
+    IPv4="$(run_timeout 2 wget -T 2 -qO- https://api.ipify.org | head -n 1)"
+  fi
+  if [ -z "$IPv6" ] && have_cmd wget; then
+    IPv6="$(run_timeout 2 wget -T 2 -qO- https://api64.ipify.org | head -n 1)"
+  fi
 fi
 
 # ---- IPv4 validate ----
