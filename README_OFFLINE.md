@@ -7,6 +7,8 @@
 - **零网络依赖（宿主机阶段）**：不执行 `apt/yum/dnf/apk` 联网安装，不请求 GitHub / Gitee / GeoIP / DNS / 外部镜像源；无网口或完全断网环境也可直接运行。
 - **零网络依赖（重启后内存引导阶段）**：内置完整 Alpine Linux `v3.25`（`x86_64` / `virt` 内核）引导内核、`initramfs`、`modloop` 及**完整官方签名本地 APK 仓库**（含 `alpine-base`、`linux-virt`、`grub-bios`/`grub-efi`、`openssh`、`dhcpcd`、`chrony`、`tzdata`、`bash`、`kpartx`、`multipath-tools`、`xz`、`gzip`、`zstd`、`ntfs-3g`、`fail2ban` 等全部传递依赖），通过 `apk --no-network` 安装。
 - **内置静态 BusyBox 兜底**：自带静态编译的 `x86_64` `busybox`，即使极简宿主机缺少 `cpio`/`gzip`/`xz`/`awk`/`sed` 等工具也可正常打包 `initrd.img`。
+- **内置离线云盾 / AliYunDun 清理脚本**：检测到阿里云 `AliYunDun`/`aegis`/`assist-daemon` 时自动离线停止并卸载，不再尝试联网下载 `Fuck_Aliyun.sh`，且自动保护离线包所在目录避免误删。
+- **支持完全离线重装 Debian 13 (Trixie)**（`Tools-offline-debian13-x86_64.tar.gz`）：内置官方 Debian 13 `generic-amd64` 镜像（同时支持 BIOS 与 UEFI），重启后在内存环境中写入硬盘、自动扩展根分区，并直接离线配置 root 密码、SSH 端口、静态/DHCP IPv4/IPv6（`systemd-networkd`）、主机名、时区、`--bbr` 与 `--motd`。
 - **支持完全离线重装 Alpine Linux**：无需任何额外镜像，解压 Release 包即可一键离线重装全新 Alpine 系统（支持自定义密码、SSH 端口、静态/DHCP IPv4/IPv6、时区、主机名、`--motd`、`--fail2ban`）。
 - **支持完全离线本地镜像 DD（任意操作系统）**：支持 `.xz` / `.gz` / `.zst` / `.img` / `.raw` 本地镜像，自动识别压缩格式；支持：
   - **内存模式（`--dd-ram`）**：将本地镜像打包进 `initrd.img` 内存盘，覆盖主系统盘（`/dev/sda` 等）时无需第二块硬盘；
@@ -25,6 +27,22 @@ cd Tools-offline-x86_64
 ```
 
 > 当脚本同级目录存在 `offline/meta.env` 时，**自动启用离线模式**（也可显式指定 `--offline`；如需临时使用原版联网模式，可传 `--online`）。
+
+### 0. 完全离线重装 Debian 13（使用 Debian 离线版包）
+
+下载 Release 中的 `Tools-offline-debian13-x86_64.tar.gz`（约 459 MB，内含 Debian 13 官方 `generic-amd64` 镜像 + 完整离线引导环境），解压后直接运行：
+
+```bash
+tar -xzf Tools-offline-debian13-x86_64.tar.gz
+cd Tools-offline-debian13-x86_64
+
+bash InstallNET.sh --offline -debian -pwd 'YourStrongPassword' -port 22 -timezone 'Asia/Shanghai' --bbr --motd
+reboot
+```
+
+> - 默认支持 BIOS 与 UEFI 双启动，自动扩展 GPT 根分区占满整块目标硬盘；
+> - 也可手动指定静态 IP：`--ip-addr 192.168.1.10 --ip-mask 24 --ip-gate 192.168.1.1`（通过原生 `systemd-networkd` 生效）；
+> - 建议内存 >= 1 GB 且 `/boot` 剩余空间 >= 500 MB（如 `/boot` 较小，可将镜像放第二块盘使用 `--dd-device`）。
 
 ### 1. 完全离线重装 Alpine Linux
 

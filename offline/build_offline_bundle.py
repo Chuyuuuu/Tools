@@ -281,6 +281,8 @@ def main() -> int:
     ap.add_argument("--branch", default=DEFAULT_BRANCH, help="Alpine branch (e.g. v3.25)")
     ap.add_argument("--arch", default=DEFAULT_ARCH, help="CPU architecture (x86_64 or aarch64)")
     ap.add_argument("--flavor", default=DEFAULT_FLAVOR, choices=("virt", "lts"), help="Alpine kernel flavor")
+    ap.add_argument("--debian-image", default="", help="Optional path to local Debian raw.xz image to bundle")
+    ap.add_argument("--debian-version", default="13", help="Debian major version label (default: 13)")
     ap.add_argument("--workers", type=int, default=8, help="Parallel download threads")
     args = ap.parse_args()
 
@@ -381,10 +383,28 @@ def main() -> int:
     (out_dir / "InstallNET.sh").chmod(0o755)
     (out_dir / "Linux_reinstall" / "InstallNET.sh").chmod(0o755)
 
+    # 6b. Optionally bundle Debian generic raw.xz disk image
+    debian_rel = ""
+    if args.debian_image:
+        deb_src = Path(args.debian_image).resolve()
+        if not deb_src.is_file():
+            raise FileNotFoundError(f"Debian image not found: {deb_src}")
+        deb_name = deb_src.name
+        deb_dst = offline_dir / "images" / deb_name
+        deb_dst.parent.mkdir(parents=True, exist_ok=True)
+        if not (deb_dst.exists() and deb_dst.stat().st_size == deb_src.stat().st_size):
+            print(f"==> Copying Debian {args.debian_version} offline image ({deb_src.stat().st_size / 1024 / 1024:.2f} MB)...")
+            shutil.copy2(deb_src, deb_dst)
+        else:
+            print(f"  [cached] Debian image {deb_name} ({deb_dst.stat().st_size / 1024 / 1024:.2f} MB)")
+        debian_rel = f"images/{deb_name}"
+
     # 7. Write offline/manifest.json & offline/meta.env
+    default_os = "debian" if debian_rel else "alpine"
     manifest = {
         "schema_version": 1,
         "built_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "default_os": default_os,
         "alpine_branch": args.branch,
         "arch": args.arch,
         "kernel_flavor": args.flavor,
@@ -397,27 +417,39 @@ def main() -> int:
         "apk_package_count": len(selected),
         "static_busybox": f"bin/{args.arch}/busybox",
     }
+    if debian_rel:
+        manifest["debian"] = {
+            "version": args.debian_version,
+            "image": debian_rel,
+        }
     (offline_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    (offline_dir / "meta.env").write_text(
-        f"OFFLINE_ALPINE_BRANCH={args.branch}\n"
-        f"OFFLINE_ARCH={args.arch}\n"
-        f"OFFLINE_KERNEL_FLAVOR={args.flavor}\n"
-        f"OFFLINE_VMLINUZ=alpine/netboot/{args.arch}/vmlinuz-{args.flavor}\n"
-        f"OFFLINE_INITRAMFS=alpine/netboot/{args.arch}/initramfs-{args.flavor}\n"
-        f"OFFLINE_MODLOOP=alpine/netboot/{args.arch}/modloop-{args.flavor}\n"
-        f"OFFLINE_APK_REPO=alpine/repo/{args.branch}\n"
-        f"OFFLINE_STATIC_BUSYBOX=bin/{args.arch}/busybox\n",
-        encoding="utf-8",
-    )
+    meta_lines = [
+        f"OFFLINE_DEFAULT_OS={default_os}",
+        f"OFFLINE_ALPINE_BRANCH={args.branch}",
+        f"OFFLINE_ARCH={args.arch}",
+        f"OFFLINE_KERNEL_FLAVOR={args.flavor}",
+        f"OFFLINE_VMLINUZ=alpine/netboot/{args.arch}/vmlinuz-{args.flavor}",
+        f"OFFLINE_INITRAMFS=alpine/netboot/{args.arch}/initramfs-{args.flavor}",
+        f"OFFLINE_MODLOOP=alpine/netboot/{args.arch}/modloop-{args.flavor}",
+        f"OFFLINE_APK_REPO=alpine/repo/{args.branch}",
+        f"OFFLINE_STATIC_BUSYBOX=bin/{args.arch}/busybox",
+    ]
+    if debian_rel:
+        meta_lines.append(f"OFFLINE_DEBIAN_VERSION={args.debian_version}")
+        meta_lines.append(f"OFFLINE_DEBIAN_IMAGE={debian_rel}")
+    (offline_dir / "meta.env").write_text("\n".join(meta_lines) + "\n", encoding="utf-8")
 
-    # 8. Generate SHA256SUMS for netboot & scripts
+    # 8. Generate SHA256SUMS for netboot, scripts & optional Debian image
     sums = []
-    for rel in (
+    sum_targets = [
         f"offline/alpine/netboot/{args.arch}/vmlinuz-{args.flavor}",
         f"offline/alpine/netboot/{args.arch}/initramfs-{args.flavor}",
         f"offline/alpine/netboot/{args.arch}/modloop-{args.flavor}",
         "InstallNET.sh",
-    ):
+    ]
+    if debian_rel:
+        sum_targets.append(f"offline/{debian_rel}")
+    for rel in sum_targets:
         p = out_dir / rel
         if p.exists():
             sums.append(f"{sha256_file(p)}  {rel}")

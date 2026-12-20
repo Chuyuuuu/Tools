@@ -120,6 +120,40 @@ docker run --rm --platform linux/amd64 --network=none \
     echo ">>> OFFLINE UNIVERSAL DD LOADER TEST PASSED!"
   '
 
+# 5. If bundled Debian image exists, verify InstallNET.sh --offline -debian --loader (--network=none)
+if grep -q "^OFFLINE_DEBIAN_IMAGE=" "$BUNDLE_DIR/offline/meta.env"; then
+  echo "[5/5] Testing InstallNET.sh --offline -debian --loader inside air-gapped container (--network=none)..."
+  docker run --rm --platform linux/amd64 --network=none \
+    -v "$BUNDLE_DIR:/opt/tools-offline:ro" \
+    debian:bookworm-slim bash -euxc '
+      cd /opt/tools-offline
+      bash -n Linux_reinstall/Cleanup/remove_monitor_agent.sh
+      sh -n Linux_reinstall/Debian/debianOfflineInit.sh
+      bash InstallNET.sh --offline --loader --nomemcheck -debian -pwd "DebPass123!" -port 2222 -hostname offline-deb13 -timezone Asia/Shanghai --bbr --motd -setdisk /dev/sda
+
+      test -f /root/loader/vmlinuz
+      test -f /root/loader/initrd.img
+      ls -lh /root/loader/
+
+      mkdir -p /tmp/verify_deb
+      gzip -dc /root/loader/initrd.img 2>/dev/null | (cd /tmp/verify_deb && /opt/tools-offline/offline/bin/x86_64/busybox cpio -id init 2>/dev/null) || true
+      test -f /tmp/verify_deb/init
+      sh -n /tmp/verify_deb/init
+      grep -q "offlineMode  1" /tmp/verify_deb/init
+      grep -q "debianConf.start" /tmp/verify_deb/init
+      grep -q "DEC_CMD  xzcat" /tmp/verify_deb/init
+      grep -q "enableBBR  1" /tmp/verify_deb/init
+      if grep -qE "raw\.githubusercontent\.com|gitee\.com" /tmp/verify_deb/init; then
+        echo "ERROR: Found online URL in patched Debian /init!"
+        exit 1
+      fi
+      grep -a -q "offline/scripts/debianConf.start" /root/loader/initrd.img
+      grep -a -q "offline/templates/debian/99-sysctl.conf" /root/loader/initrd.img
+      grep -a -q "offline/dd-image" /root/loader/initrd.img
+      echo ">>> OFFLINE DEBIAN 13 LOADER TEST PASSED!"
+    '
+fi
+
 echo "================================================================"
-echo "  ALL 4 AIR-GAPPED OFFLINE VERIFICATION TESTS PASSED!"
+echo "  ALL AIR-GAPPED OFFLINE VERIFICATION TESTS PASSED!"
 echo "================================================================"

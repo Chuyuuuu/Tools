@@ -186,6 +186,18 @@ validate_ipv6() {
 query_public_ip() {
   local family="$1" ip=""
 
+  if [[ -f /etc/offline-installed || "${OFFLINE_MODE:-0}" == "1" ]]; then
+    if have_cmd ip; then
+      if [[ "$family" == "4" ]]; then
+        ip="$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1)"
+      else
+        ip="$(ip -6 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | head -n 1)"
+      fi
+    fi
+    echo "$ip"
+    return 0
+  fi
+
   if have_cmd dig; then
     if [[ "$family" == "4" ]]; then
       ip="$(run_timeout 1s dig -4 TXT +short o-o.myaddr.l.google.com @ns3.google.com | head -n 1 | tr -d '"')"

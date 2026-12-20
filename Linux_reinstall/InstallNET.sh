@@ -101,6 +101,9 @@ export offlineVmlinuz=''
 export offlineInitramfs=''
 export offlineModloop=''
 export offlineApkRepo=''
+export offlineDebianImage=''
+export offlineDebianVersion=''
+export offlineDefaultOS=''
 export ddSourceMode=''
 export ddSourceDevice=''
 export ddSourceUuid=''
@@ -464,6 +467,11 @@ function initOfflineBundle() {
 		offlineInitramfs="$offlineDir/${OFFLINE_INITRAMFS}"
 		offlineModloop="$offlineDir/${OFFLINE_MODLOOP}"
 		offlineApkRepo="$offlineDir/${OFFLINE_APK_REPO}"
+		offlineDebianVersion="${OFFLINE_DEBIAN_VERSION:-}"
+		offlineDefaultOS="${OFFLINE_DEFAULT_OS:-alpine}"
+		if [[ -n "$OFFLINE_DEBIAN_IMAGE" && -f "$offlineDir/$OFFLINE_DEBIAN_IMAGE" ]]; then
+			offlineDebianImage="$offlineDir/$OFFLINE_DEBIAN_IMAGE"
+		fi
 		for reqFile in "$offlineVmlinuz" "$offlineInitramfs" "$offlineModloop"; do
 			if [[ ! -f "$reqFile" ]]; then
 				echo -ne "\n[${red}Error${plain}] Missing offline boot asset: $reqFile\n\n"
@@ -491,7 +499,9 @@ function initOfflineBundle() {
 			done
 			export PATH="$PATH:$shimDir"
 		fi
-		echo -ne "\n[${green}Offline Mode${plain}] Using local bundle: ${yellow}$offlineDir${plain} (Alpine $offlineAlpineBranch / ${OFFLINE_ARCH:-x86_64} / $offlineKernelFlavor)\n"
+		local extraInfo=""
+		[[ -n "$offlineDebianImage" ]] && extraInfo=" + Debian ${offlineDebianVersion:-13}"
+		echo -ne "\n[${green}Offline Mode${plain}] Using local bundle: ${yellow}$offlineDir${plain} (Alpine $offlineAlpineBranch / ${OFFLINE_ARCH:-x86_64} / $offlineKernelFlavor${extraInfo})\n"
 	fi
 }
 
@@ -1486,7 +1496,14 @@ function checkVirt() {
 function checkSys() {
 	if [[ "$offlineMode" == "1" ]]; then
 		aliyundunProcess=$(ps -ef 2>/dev/null | grep -i 'aegis\|aliyun\|aliyundun\|assist-daemon' | grep -v 'grep\|-i' | awk -F ' ' '{print $NF}' || true)
-		[[ -n "$aliyundunProcess" ]] && echo -ne "\n[${yellow}Warning${plain}] AliYunDun detected (offline mode: skipped downloading external removal script).\n"
+		if [[ -n "$aliyundunProcess" ]]; then
+			echo -ne "\n[${yellow}Warning${plain}] ${blue}AliYunDun${plain} detected — running bundled offline removal script...\n"
+			if [[ -f "$offlineAssetsRoot/Cleanup/remove_monitor_agent.sh" ]]; then
+				OFFLINE_PROTECT_DIR="$(cd "$offlineDir/.." && pwd)" bash "$offlineAssetsRoot/Cleanup/remove_monitor_agent.sh"
+			else
+				echo -ne "[${yellow}Warning${plain}] Bundled removal script not found at $offlineAssetsRoot/Cleanup/remove_monitor_agent.sh\n"
+			fi
+		fi
 		CurrentOSVer=$(grep -w "VERSION_ID=*" /etc/os-release 2>/dev/null | awk -F '=' '{print $2}' | sed 's/\"//g' | cut -d'.' -f 1)
 		local osId
 		osId=$(grep -w "^ID=" /etc/os-release 2>/dev/null | awk -F '=' '{print $2}' | tr -d '"' | tr '[:upper:]' '[:lower:]')
@@ -1522,12 +1539,16 @@ function checkSys() {
 	# Remove AliYunDun(a guard process to support monitoring hardware status, scanning security breaches for alarm etc.) from Alibaba Cloud otherwise it will impede the installation.
 	aliyundunProcess=$(ps -ef | grep -i 'aegis\|aliyun\|aliyundun\|assist-daemon' | grep -v 'grep\|-i' | awk -F ' ' '{print $NF}')
 	[[ -n "$aliyundunProcess" ]] && {
-		timeout 5s wget --no-check-certificate -qO /root/Fuck_Aliyun.sh 'https://git.io/fpN6E' && chmod a+x /root/Fuck_Aliyun.sh
-		if [[ $? -ne 0 ]]; then
-			wget --no-check-certificate -qO /root/Fuck_Aliyun.sh 'https://gitee.com/mb9e8j2/Fuck_Aliyun/raw/master/Fuck_Aliyun.sh' && sed -i 's/\r//g' /root/Fuck_Aliyun.sh && chmod a+x /root/Fuck_Aliyun.sh
+		if [[ -n "$offlineAssetsRoot" && -f "$offlineAssetsRoot/Cleanup/remove_monitor_agent.sh" ]]; then
+			OFFLINE_PROTECT_DIR="$(cd "$offlineAssetsRoot/.." && pwd)" bash "$offlineAssetsRoot/Cleanup/remove_monitor_agent.sh"
+		else
+			timeout 5s wget --no-check-certificate -qO /root/Fuck_Aliyun.sh 'https://git.io/fpN6E' && chmod a+x /root/Fuck_Aliyun.sh
+			if [[ $? -ne 0 ]]; then
+				wget --no-check-certificate -qO /root/Fuck_Aliyun.sh 'https://gitee.com/mb9e8j2/Fuck_Aliyun/raw/master/Fuck_Aliyun.sh' && sed -i 's/\r//g' /root/Fuck_Aliyun.sh && chmod a+x /root/Fuck_Aliyun.sh
+			fi
+			bash /root/Fuck_Aliyun.sh
+			rm -rf /root/Fuck_Aliyun.sh
 		fi
-		bash /root/Fuck_Aliyun.sh
-		rm -rf /root/Fuck_Aliyun.sh
 	}
 
 	rm -rf /swapspace
@@ -3599,16 +3620,41 @@ fi
 
 if [[ "$offlineMode" == "1" ]]; then
 	if [[ -z "$Relese" && "$ddMode" == "0" ]]; then
-		Relese='AlpineLinux'
+		if [[ "$offlineDefaultOS" == "debian" && -n "$offlineDebianImage" ]]; then
+			targetRelese='Debian'
+			ddMode='1'
+			tmpURL="$offlineDebianImage"
+			Relese='AlpineLinux'
+		else
+			Relese='AlpineLinux'
+		fi
+	elif [[ "$Relese" == "Debian" ]]; then
+		if [[ -n "$tmpURL" || -n "$ddSourceDevice" ]]; then
+			targetRelese='Debian'
+			ddMode='1'
+			Relese='AlpineLinux'
+		elif [[ -n "$offlineDebianImage" ]]; then
+			targetRelese='Debian'
+			ddMode='1'
+			tmpURL="$offlineDebianImage"
+			Relese='AlpineLinux'
+		else
+			echo -ne "\n[${red}Error${plain}] Bundled Debian image not found in this offline pack.\n"
+			echo -ne "To install Debian 100% offline, either:\n"
+			echo -ne "  1) Use the Debian offline release pack (${green}Tools-offline-debian13-x86_64.tar.gz${plain}), OR\n"
+			echo -ne "  2) Pass a local Debian image: ${green}bash $(basename "$0") --offline -debian -dd /path/to/debian-13-generic-amd64.raw.xz${plain}\n\n"
+			exit 1
+		fi
 	elif [[ -n "$Relese" && "$Relese" != "AlpineLinux" && "$ddMode" == "0" ]]; then
 		echo -ne "\n[${red}Error${plain}] Native netboot installation of '${yellow}$Relese${plain}' requires downloading packages from an online mirror.\n"
 		echo -ne "In 100% offline mode, you can:\n"
 		echo -ne "  1) Install bundled Alpine Linux offline:   ${green}bash $(basename "$0") --offline -alpine${plain}\n"
-		echo -ne "  2) DD any local OS image offline:          ${green}bash $(basename "$0") --offline -dd /path/to/os-image.img.xz${plain}\n"
-		echo -ne "  3) Offline Ubuntu/RHEL/Windows with local image:\n"
+		echo -ne "  2) Install bundled Debian offline:         ${green}bash $(basename "$0") --offline -debian${plain}\n"
+		echo -ne "  3) DD any local OS image offline:          ${green}bash $(basename "$0") --offline -dd /path/to/os-image.img.xz${plain}\n"
+		echo -ne "  4) Offline Ubuntu/RHEL/Windows with local image:\n"
 		echo -ne "     ${green}bash $(basename "$0") --offline -ubuntu 24.04 -dd /path/to/ubuntu.xz${plain}\n"
 		echo -ne "     ${green}bash $(basename "$0") --offline -windows 11 -dd /path/to/win11.xz${plain}\n"
-		echo -ne "  4) Or pass ${yellow}--online${plain} to use legacy network installation.\n\n"
+		echo -ne "  5) Or pass ${yellow}--online${plain} to use legacy network installation.\n\n"
 		exit 1
 	elif [[ "$ddMode" == "1" ]]; then
 		Relese='AlpineLinux'
@@ -4047,6 +4093,9 @@ if [[ "$ddMode" == '1' ]]; then
 			ReleaseName="$targetRelese"
 		fi
 		verifyUrlValidationOfDdImages "${tmpURL:-$ddSourceDevice}"
+	elif [[ "$targetRelese" == 'Debian' ]]; then
+		verifyUrlValidationOfDdImages "${tmpURL:-$ddSourceDevice}"
+		ReleaseName="Debian ${offlineDebianVersion:-13} Offline (amd64)"
 	elif [[ -z "$targetRelese" && ( "$tmpURL" != "" || -n "$ddSourceDevice" ) ]]; then
 		verifyUrlValidationOfDdImages "${tmpURL:-$ddSourceDevice}"
 		ReleaseName="Self-Modified OS"
@@ -4377,7 +4426,11 @@ elif [[ "$linux_relese" == 'alpinelinux' ]]; then
 		AlpineInitLineNum=$((AlpineInitLineNum - 1))
 		if [[ "$offlineMode" == "1" ]]; then
 			# Resolve local scripts & templates from bundled Linux_reinstall directory (zero network calls).
-			if [[ "$ddMode" == "1" && -z "$targetRelese" ]]; then
+			if [[ "$targetRelese" == 'Debian' ]]; then
+				AlpineInitFile="$offlineAssetsRoot/Debian/debianOfflineInit.sh"
+				AlpineInitFileName="debianConf.start"
+				[[ "$setIPv6" == "0" ]] && setIPv6="0" || setIPv6="1"
+			elif [[ "$ddMode" == "1" && -z "$targetRelese" ]]; then
 				AlpineInitFile="$offlineAssetsRoot/DD/ddInit.sh"
 				AlpineInitFileName="ddConf.start"
 			elif [[ "$targetRelese" == 'Ubuntu' ]]; then
@@ -4460,6 +4513,12 @@ elif [[ "$linux_relese" == 'alpinelinux' ]]; then
 			[[ "$setMotd" == "1" && -f "$AlpineMotd" ]] && cp -f "$AlpineMotd" "$OFFLINE_STAGE/offline/templates/motd.sh"
 			[[ -n "$localCloudInitSrc" && -f "$localCloudInitSrc" ]] && cp -f "$localCloudInitSrc" "$OFFLINE_STAGE/offline/templates/cloud-init.cfg"
 			[[ "$targetRelese" == 'Windows' && -f "$offlineAssetsRoot/Windows/SetupComplete.bat" ]] && cp -f "$offlineAssetsRoot/Windows/SetupComplete.bat" "$OFFLINE_STAGE/offline/templates/SetupComplete.bat"
+			if [[ "$targetRelese" == 'Debian' ]]; then
+				mkdir -p "$OFFLINE_STAGE/offline/templates/debian"
+				[[ -f "$offlineAssetsRoot/Debian/.bashrc" ]] && cp -f "$offlineAssetsRoot/Debian/.bashrc" "$OFFLINE_STAGE/offline/templates/debian/.bashrc"
+				[[ -f "$offlineAssetsRoot/Debian/99-sysctl.conf" ]] && cp -f "$offlineAssetsRoot/Debian/99-sysctl.conf" "$OFFLINE_STAGE/offline/templates/debian/99-sysctl.conf"
+				[[ -d "$offlineAssetsRoot/Debian/updatemotd" ]] && cp -a "$offlineAssetsRoot/Debian/updatemotd" "$OFFLINE_STAGE/offline/templates/debian/updatemotd"
+			fi
 			# Symlink large read-only assets so cpio -L packs them without duplicating disk/tmpfs space
 			ln -s "$offlineModloop" "$OFFLINE_STAGE/offline/modloop-${offlineKernelFlavor}"
 			ln -s "$offlineApkRepo" "$OFFLINE_STAGE/offline/repo"
@@ -4566,6 +4625,8 @@ echo "ip6DNS2  ${ip6DNS2}" >> \$sysroot/root/alpine.config
 echo "i6AddrNum  ${i6AddrNum}" >> \$sysroot/root/alpine.config
 echo "writeIp6sCmd  "'''${writeIp6sCmd}''' >> \$sysroot/root/alpine.config
 echo "setIPv6  ${setIPv6}" >> \$sysroot/root/alpine.config
+echo "setInterfaceName  ${setInterfaceName}" >> \$sysroot/root/alpine.config
+echo "enableBBR  ${enableBBR}" >> \$sysroot/root/alpine.config
 echo "HostName  ${HostName}" >> \$sysroot/root/alpine.config
 echo "virtualizationStatus  ${virtualizationStatus}" >> \$sysroot/root/alpine.config
 echo "serialConsolePropertiesForGrub  ${serialConsolePropertiesForGrub}" >> \$sysroot/root/alpine.config
